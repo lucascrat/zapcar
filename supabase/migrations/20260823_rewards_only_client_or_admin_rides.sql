@@ -14,7 +14,7 @@
 -- Aplicar no Supabase Dashboard → SQL Editor → Execute
 -- =================================================================================
 
-CREATE OR REPLACE FUNCTION chegoja.get_weekly_driver_ranking(limit_count int DEFAULT 10)
+CREATE OR REPLACE FUNCTION movebrasil.get_weekly_driver_ranking(limit_count int DEFAULT 10)
 RETURNS TABLE (
   driver_id uuid,
   username text,
@@ -24,7 +24,7 @@ RETURNS TABLE (
 )
 LANGUAGE sql
 SECURITY DEFINER
-SET search_path = chegoja, public
+SET search_path = movebrasil, public
 AS $$
   SELECT
     r.driver_id,
@@ -32,8 +32,8 @@ AS $$
     p.avatar_url,
     p.vehicle_type,
     COUNT(r.id) AS weekly_rides
-  FROM chegoja.rides r
-  JOIN chegoja.profiles p ON p.id = r.driver_id
+  FROM movebrasil.rides r
+  JOIN movebrasil.profiles p ON p.id = r.driver_id
   WHERE r.status = 'finished'
     AND r.created_at >= date_trunc('week', now())
     AND r.driver_id IS NOT NULL
@@ -43,14 +43,14 @@ AS $$
   LIMIT limit_count;
 $$;
 
-CREATE OR REPLACE FUNCTION chegoja.get_driver_weekly_rides(driver_id_param uuid)
+CREATE OR REPLACE FUNCTION movebrasil.get_driver_weekly_rides(driver_id_param uuid)
 RETURNS bigint
 LANGUAGE sql
 SECURITY DEFINER
-SET search_path = chegoja, public
+SET search_path = movebrasil, public
 AS $$
   SELECT COUNT(*)
-  FROM chegoja.rides
+  FROM movebrasil.rides
   WHERE status = 'finished'
     AND driver_id = driver_id_param
     AND created_at >= date_trunc('week', now())

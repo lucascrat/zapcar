@@ -20,7 +20,7 @@ export const AdminDriverList: React.FC<AdminDriverListProps> = ({
 }) => {
     const getStatusColor = (status: DriverStatus) => {
         switch (status) {
-            case DriverStatus.AVAILABLE: return '#00a884';
+            case DriverStatus.AVAILABLE: return '#009C3B';
             case DriverStatus.BUSY: return '#f59e0b';
             case DriverStatus.OFFLINE: return '#667781';
             default: return '#667781';
@@ -51,7 +51,7 @@ export const AdminDriverList: React.FC<AdminDriverListProps> = ({
         borderRadius: '12px',
         cursor: 'pointer',
         transition: 'all 150ms ease',
-        border: isSelected ? '1px solid var(--color-primary, #00a884)' : '1px solid transparent',
+        border: isSelected ? '1px solid var(--color-primary, #009C3B)' : '1px solid transparent',
     });
 
     const avatarStyle: React.CSSProperties = {

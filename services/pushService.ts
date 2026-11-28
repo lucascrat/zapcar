@@ -76,7 +76,7 @@ class PushNotificationService {
             if (Capacitor.getPlatform() === 'android') {
                 // Default Channel
                 await PushNotifications.createChannel({
-                    id: 'chegoja_rides',
+                    id: 'movebrasil_rides',
                     name: 'Corridas e Alertas',
                     description: 'Notificações de novas corridas e alertas do sistema',
                     importance: 5,

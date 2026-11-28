@@ -8,7 +8,7 @@ interface AndroidSetupProps {
 export const AndroidSetup: React.FC<AndroidSetupProps> = ({ onClose }) => {
   const javaCode = `
 // FILE: MainActivity.java
-package com.chegoja.driver;
+package com.movebrasil.driver;
 
 import android.content.Intent;
 import android.media.AudioAttributes;
@@ -158,7 +158,7 @@ public class MainActivity extends AppCompatActivity {
   const manifestCode = `
 <!-- FILE: AndroidManifest.xml -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.chegoja.driver">
+    package="com.movebrasil.driver">
 
     <!-- PERMISSÕES NECESSÁRIAS -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -171,7 +171,7 @@ public class MainActivity extends AppCompatActivity {
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="ChegoJá Motorista"
+        android:label="MoveBrasil Motorista"
         android:theme="@style/Theme.AppCompat.NoActionBar">
         
         <activity android:name=".MainActivity"

@@ -9,11 +9,11 @@
 -- Aplicar no Supabase Dashboard → SQL Editor → Execute
 -- =================================================================================
 
-ALTER TABLE chegoja.profiles ADD COLUMN IF NOT EXISTS location_updated_at timestamptz;
+ALTER TABLE movebrasil.profiles ADD COLUMN IF NOT EXISTS location_updated_at timestamptz;
 
 -- Backfill: evita que todo mundo fique com NULL (=stale) até o próximo ping de
 -- GPS - usa o que já existia antes só pra não zerar geral no instante do deploy.
-UPDATE chegoja.profiles SET location_updated_at = updated_at
+UPDATE movebrasil.profiles SET location_updated_at = updated_at
 WHERE role = 'driver' AND location_updated_at IS NULL AND lat IS NOT NULL;
 
 -- Trigger: marca automaticamente o timestamp sempre que lat/lng mudarem, não
@@ -25,7 +25,7 @@ WHERE role = 'driver' AND location_updated_at IS NULL AND lat IS NOT NULL;
 -- ainda assim está online de verdade. O trigger já só dispara quando lat/lng
 -- estão no SET da instrução (UPDATE OF lat, lng abaixo), então basta marcar
 -- sempre - é exatamente "recebemos um ping de GPS agora".
-CREATE OR REPLACE FUNCTION chegoja.touch_location_updated_at()
+CREATE OR REPLACE FUNCTION movebrasil.touch_location_updated_at()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $function$
@@ -35,29 +35,29 @@ BEGIN
 END;
 $function$;
 
-DROP TRIGGER IF EXISTS trg_touch_location_updated_at ON chegoja.profiles;
+DROP TRIGGER IF EXISTS trg_touch_location_updated_at ON movebrasil.profiles;
 CREATE TRIGGER trg_touch_location_updated_at
-  BEFORE UPDATE OF lat, lng ON chegoja.profiles
-  FOR EACH ROW EXECUTE FUNCTION chegoja.touch_location_updated_at();
+  BEFORE UPDATE OF lat, lng ON movebrasil.profiles
+  FOR EACH ROW EXECUTE FUNCTION movebrasil.touch_location_updated_at();
 
 -- =================================================================================
 -- Despacho: só considera motorista com GPS atualizado nos últimos N minutos
 -- (default 5) - motorista com localização "presa"/desatualizada nunca entra na
 -- lista, mesmo que status ainda diga 'available'.
 -- =================================================================================
-CREATE OR REPLACE FUNCTION chegoja.get_drivers_within_radius(
+CREATE OR REPLACE FUNCTION movebrasil.get_drivers_within_radius(
   origin_lat double precision,
   origin_lng double precision,
   radius_km double precision,
   max_location_age_minutes int DEFAULT 5
 )
-RETURNS SETOF chegoja.profiles
+RETURNS SETOF movebrasil.profiles
 LANGUAGE plpgsql
 SECURITY DEFINER
 AS $function$
 BEGIN
   RETURN QUERY
-  SELECT p.* FROM chegoja.profiles p
+  SELECT p.* FROM movebrasil.profiles p
   WHERE p.role = 'driver'
     AND p.status = 'available'
     AND p.is_approved = true
@@ -78,8 +78,8 @@ $function$;
 
 -- Assinatura mudou (novo parâmetro) - remove a versão antiga de 3 parâmetros
 -- pra não ficarem dois overloads.
-DROP FUNCTION IF EXISTS chegoja.get_drivers_within_radius(double precision, double precision, double precision);
-GRANT EXECUTE ON FUNCTION chegoja.get_drivers_within_radius(double precision, double precision, double precision, int) TO anon, authenticated;
+DROP FUNCTION IF EXISTS movebrasil.get_drivers_within_radius(double precision, double precision, double precision);
+GRANT EXECUTE ON FUNCTION movebrasil.get_drivers_within_radius(double precision, double precision, double precision, int) TO anon, authenticated;
 
 -- =================================================================================
 -- Job agendado: a cada 2 minutos, corrige o status de quem está "available" mas
@@ -88,20 +88,20 @@ GRANT EXECUTE ON FUNCTION chegoja.get_drivers_within_radius(double precision, do
 -- relatório de desempenho todos refletindo a realidade, sem precisar mexer em
 -- cada tela que lê profiles.status separadamente.
 -- =================================================================================
-CREATE OR REPLACE FUNCTION chegoja.auto_offline_stale_drivers()
+CREATE OR REPLACE FUNCTION movebrasil.auto_offline_stale_drivers()
 RETURNS void
 LANGUAGE sql
 SECURITY DEFINER
-SET search_path = chegoja, public
+SET search_path = movebrasil, public
 AS $function$
-  UPDATE chegoja.profiles
+  UPDATE movebrasil.profiles
   SET status = 'offline'
   WHERE role = 'driver'
     AND status = 'available'
     AND (location_updated_at IS NULL OR location_updated_at < now() - interval '5 minutes');
 $function$;
 
-GRANT EXECUTE ON FUNCTION chegoja.auto_offline_stale_drivers TO authenticated;
+GRANT EXECUTE ON FUNCTION movebrasil.auto_offline_stale_drivers TO authenticated;
 
 -- Remove agendamento anterior (se existir) antes de recriar, pra não duplicar.
 SELECT cron.unschedule(jobid) FROM cron.job WHERE jobname = 'auto_offline_stale_drivers';
@@ -109,5 +109,5 @@ SELECT cron.unschedule(jobid) FROM cron.job WHERE jobname = 'auto_offline_stale_
 SELECT cron.schedule(
   'auto_offline_stale_drivers',
   '*/2 * * * *', -- a cada 2 minutos
-  $$SELECT chegoja.auto_offline_stale_drivers();$$
+  $$SELECT movebrasil.auto_offline_stale_drivers();$$
 );

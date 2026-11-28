@@ -36,10 +36,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         { id: 'plans', icon: 'monetization_on', label: 'Planos' },
         { id: 'taximeter', icon: 'speed', label: 'Simular' },
         { id: 'notifications', icon: 'campaign', label: 'Enviar Notificações' },
-        { id: 'chat', icon: 'smart_toy', label: 'Bot WhatsApp', color: '#25d366' },
+        { id: 'chat', icon: 'smart_toy', label: 'Bot WhatsApp', color: '#22B85A' },
         { id: 'banners', icon: 'image', label: 'Banners', color: '#ec4899' },
         { id: 'coupons', icon: 'confirmation_number', label: 'Cupons', color: '#8b5cf6' },
-        { id: 'rides', icon: 'directions_car', label: 'Monitor de Corridas', color: '#00a884' },
+        { id: 'rides', icon: 'directions_car', label: 'Monitor de Corridas', color: '#009C3B' },
         { id: 'central', icon: 'headset_mic', label: 'Central de Despacho' },
         { id: 'wallets', icon: 'account_balance_wallet', label: 'Financeiro / Carteiras' },
         { id: 'store', icon: 'storefront', label: 'Loja / Produtos' },
@@ -67,7 +67,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         cursor: 'pointer',
         transition: 'all 150ms ease',
         background: isActive
-            ? color || 'var(--color-primary, #00a884)'
+            ? color || 'var(--color-primary, #009C3B)'
             : 'transparent',
         color: isActive ? '#ffffff' : 'var(--color-text-secondary, #8696a0)',
     });

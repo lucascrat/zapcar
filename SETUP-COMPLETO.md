@@ -1,6 +1,6 @@
 # ✅ Sistema de Atualização Automática Configurado!
 
-## 🎉 Parabéns! Seu app ZapCar agora está sincronizado com GitHub
+## 🎉 Parabéns! Seu app MoveBrasil agora está sincronizado com GitHub
 
 ---
 

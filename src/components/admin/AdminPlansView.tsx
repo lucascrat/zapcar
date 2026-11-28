@@ -16,7 +16,7 @@ interface Plan {
 }
 
 // A policy de escrita em driver_plans já libera qualquer conta cadastrada em
-// chegoja.admin_users (conferido direto no banco) - então um bloqueio de RLS
+// movebrasil.admin_users (conferido direto no banco) - então um bloqueio de RLS
 // aqui quase sempre é sessão de admin expirada ou a conta logada não estar
 // nessa tabela, não a policy em si. UPDATE/DELETE bloqueado por RLS não vem
 // como erro (42501 é só no INSERT) - some com 0 linhas afetadas silenciosamente,
@@ -29,7 +29,7 @@ const buildRlsHint = async (): Promise<string> => {
     }
     return 'O banco recusou a operação (RLS) na tabela driver_plans. ' +
         `Sua sessão está ativa (${data.session.user.email}), mas essa conta não está ` +
-        'cadastrada como administrador em chegoja.admin_users - fale com quem tem acesso ao banco.';
+        'cadastrada como administrador em movebrasil.admin_users - fale com quem tem acesso ao banco.';
 };
 
 // A coluna "id" é TEXT e não tem valor padrão no banco, então precisa ser

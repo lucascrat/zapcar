@@ -135,7 +135,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                             <span className="material-icons">admin_panel_settings</span>
                         </div>
                         <div>
-                            <h1 className="admin-sidebar-title">{APP_NAME || 'ChegoJá'}</h1>
+                            <h1 className="admin-sidebar-title">{APP_NAME || 'MoveBrasil'}</h1>
                             <p className="admin-sidebar-subtitle">Painel Administrativo</p>
                         </div>
                     </div>

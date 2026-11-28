@@ -21,14 +21,14 @@ interface BadgeProps {
 
 // Variant styles
 const variantStyles: Record<BadgeVariant, { bg: string; color: string }> = {
-    success: { bg: 'rgba(0, 168, 132, 0.2)', color: '#25d366' },
+    success: { bg: 'rgba(0, 156, 59, 0.2)', color: '#22B85A' },
     error: { bg: 'rgba(239, 68, 68, 0.2)', color: '#f87171' },
     danger: { bg: 'rgba(239, 68, 68, 0.2)', color: '#f87171' }, // Alias for error
     warning: { bg: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24' },
     info: { bg: 'rgba(59, 130, 246, 0.2)', color: '#60a5fa' },
     default: { bg: 'rgba(255, 255, 255, 0.1)', color: '#8696a0' },
     secondary: { bg: 'rgba(255, 255, 255, 0.1)', color: '#8696a0' }, // Same as default
-    primary: { bg: 'rgba(0, 168, 132, 0.2)', color: '#00a884' }, // Primary green theme
+    primary: { bg: 'rgba(0, 156, 59, 0.2)', color: '#009C3B' }, // Primary green theme
     premium: { bg: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: '#ffffff' },
 };
 
@@ -153,7 +153,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     className = '',
 }) => {
     const statusConfig = {
-        online: { color: '#00a884', text: 'Online' },
+        online: { color: '#009C3B', text: 'Online' },
         offline: { color: '#667781', text: 'Offline' },
         busy: { color: '#ef4444', text: 'Ocupado' },
         away: { color: '#f59e0b', text: 'Ausente' },

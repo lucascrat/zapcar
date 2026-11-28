@@ -1,4 +1,4 @@
-package br.com.client.chegoja;
+package br.com.movebrasil.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -31,7 +31,7 @@ import android.widget.ImageView;
  */
 public class FloatingBubbleService extends Service {
 
-    public static final String ACTION_STOP = "br.com.client.chegoja.action.STOP_BUBBLE";
+    public static final String ACTION_STOP = "br.com.movebrasil.app.action.STOP_BUBBLE";
     private static final String CHANNEL_ID = "floating_bubble";
     private static final int NOTIFICATION_ID = 9001;
     private static final int BUBBLE_SIZE_DP = 56;
@@ -206,7 +206,7 @@ public class FloatingBubbleService extends Service {
 
         return new Notification.Builder(this, CHANNEL_ID)
                 .setSmallIcon(getApplicationInfo().icon)
-                .setContentTitle("chegoja em segundo plano")
+                .setContentTitle("movebrasil em segundo plano")
                 .setContentText("Toque no ícone flutuante pra voltar ao app")
                 .setContentIntent(openPendingIntent)
                 .addAction(0, "Fechar bolha", stopPendingIntent)

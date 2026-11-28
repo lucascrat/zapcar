@@ -101,7 +101,7 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
                                     alignItems: 'center',
                                     gap: '8px',
                                 }}
-                                onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(0,168,132,0.15)')}
+                                onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(0, 156, 59,0.15)')}
                                 onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                             >
                                 <span className="material-icons" style={{ fontSize: '16px', color: 'var(--color-text-tertiary, #667781)' }}>place</span>

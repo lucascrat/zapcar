@@ -41,9 +41,9 @@ const baseStyles: React.CSSProperties = {
 
 const variantStyles: Record<ButtonVariant, React.CSSProperties> = {
     primary: {
-        background: 'linear-gradient(135deg, #00a884 0%, #25d366 100%)',
+        background: 'linear-gradient(135deg, #009C3B 0%, #22B85A 100%)',
         color: '#ffffff',
-        boxShadow: '0 0 15px rgba(0, 168, 132, 0.4)',
+        boxShadow: '0 0 15px rgba(0, 156, 59, 0.4)',
     },
     secondary: {
         background: 'var(--color-surface, #202c33)',
@@ -59,7 +59,7 @@ const variantStyles: Record<ButtonVariant, React.CSSProperties> = {
         color: '#ffffff',
     },
     success: {
-        background: '#00a884',
+        background: '#009C3B',
         color: '#ffffff',
     },
     outline: {

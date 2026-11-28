@@ -17,7 +17,7 @@ interface ThemeContextType {
 }
 
 // Storage Key
-const STORAGE_KEY = 'chegoja_theme';
+const STORAGE_KEY = 'movebrasil_theme';
 
 // Create Context
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);

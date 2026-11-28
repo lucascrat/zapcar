@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Admin Dashboard Styles - Desktop Focused
  */
 
@@ -48,12 +48,12 @@
 .admin-sidebar-logo-icon {
     width: 48px;
     height: 48px;
-    background: linear-gradient(135deg, #00a884 0%, #25d366 100%);
+    background: linear-gradient(135deg, #009C3B 0%, #22B85A 100%);
     border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 15px rgba(0, 168, 132, 0.3);
+    box-shadow: 0 4px 15px rgba(0, 156, 59, 0.3);
 }
 
 .admin-sidebar-logo-icon .material-icons {
@@ -113,8 +113,8 @@
 }
 
 .admin-nav-item.active {
-    background: linear-gradient(135deg, rgba(0, 168, 132, 0.15) 0%, rgba(37, 211, 102, 0.08) 100%);
-    color: #00a884;
+    background: linear-gradient(135deg, rgba(0, 156, 59, 0.15) 0%, rgba(37, 211, 102, 0.08) 100%);
+    color: #009C3B;
 }
 
 .admin-nav-item.active::before {
@@ -125,7 +125,7 @@
     transform: translateY(-50%);
     width: 3px;
     height: 24px;
-    background: #00a884;
+    background: #009C3B;
     border-radius: 0 3px 3px 0;
 }
 
@@ -151,7 +151,7 @@
 }
 
 .admin-nav-item-badge.success {
-    background: #00a884;
+    background: #009C3B;
 }
 
 .admin-nav-item-badge.warning {
@@ -273,8 +273,8 @@
 }
 
 .admin-header-search input:focus {
-    border-color: var(--color-primary, #00a884);
-    box-shadow: 0 0 0 3px rgba(0, 168, 132, 0.1);
+    border-color: var(--color-primary, #009C3B);
+    box-shadow: 0 0 0 3px rgba(0, 156, 59, 0.1);
 }
 
 .admin-header-search input::placeholder {
@@ -356,7 +356,7 @@
     right: -50%;
     width: 100%;
     height: 100%;
-    background: radial-gradient(circle, var(--stat-color, rgba(0, 168, 132, 0.1)) 0%, transparent 70%);
+    background: radial-gradient(circle, var(--stat-color, rgba(0, 156, 59, 0.1)) 0%, transparent 70%);
     pointer-events: none;
 }
 
@@ -364,7 +364,7 @@
     width: 48px;
     height: 48px;
     border-radius: 12px;
-    background: var(--stat-color, rgba(0, 168, 132, 0.15));
+    background: var(--stat-color, rgba(0, 156, 59, 0.15));
     display: flex;
     align-items: center;
     justify-content: center;
@@ -373,7 +373,7 @@
 
 .admin-stat-icon .material-icons {
     font-size: 24px;
-    color: var(--stat-color-solid, #00a884);
+    color: var(--stat-color-solid, #009C3B);
 }
 
 .admin-stat-label {
@@ -410,7 +410,7 @@
 }
 
 .admin-stat-change.positive {
-    color: #00a884;
+    color: #009C3B;
 }
 
 .admin-stat-change.negative {
@@ -493,7 +493,7 @@
 }
 
 .admin-table tr.selected {
-    background: rgba(0, 168, 132, 0.08);
+    background: rgba(0, 156, 59, 0.08);
 }
 
 /* Driver Row */
@@ -545,8 +545,8 @@
 }
 
 .admin-status-badge.online {
-    background: rgba(0, 168, 132, 0.15);
-    color: #00a884;
+    background: rgba(0, 156, 59, 0.15);
+    color: #009C3B;
 }
 
 .admin-status-badge.offline {
@@ -592,7 +592,7 @@
 }
 
 .admin-quick-action-btn:hover {
-    background: var(--color-primary, #00a884);
+    background: var(--color-primary, #009C3B);
     color: #ffffff;
 }
 
@@ -615,7 +615,7 @@
 .admin-detail-header {
     padding: 24px;
     text-align: center;
-    background: linear-gradient(180deg, rgba(0, 168, 132, 0.1) 0%, transparent 100%);
+    background: linear-gradient(180deg, rgba(0, 156, 59, 0.1) 0%, transparent 100%);
 }
 
 .admin-detail-avatar {
@@ -624,7 +624,7 @@
     border-radius: 20px;
     margin: 0 auto 16px;
     object-fit: cover;
-    border: 3px solid rgba(0, 168, 132, 0.3);
+    border: 3px solid rgba(0, 156, 59, 0.3);
 }
 
 .admin-detail-name {
@@ -727,7 +727,7 @@
 }
 
 .admin-detail-action-btn.primary {
-    background: var(--color-primary, #00a884);
+    background: var(--color-primary, #009C3B);
     color: #ffffff;
 }
 
@@ -779,8 +779,8 @@
 }
 
 .admin-form-input:focus {
-    border-color: var(--color-primary, #00a884);
-    box-shadow: 0 0 0 3px rgba(0, 168, 132, 0.1);
+    border-color: var(--color-primary, #009C3B);
+    box-shadow: 0 0 0 3px rgba(0, 156, 59, 0.1);
 }
 
 .admin-form-row {
@@ -901,14 +901,14 @@
 }
 
 .admin-notification-item.unread {
-    background: rgba(0, 168, 132, 0.05);
+    background: rgba(0, 156, 59, 0.05);
 }
 
 .admin-notification-icon {
     width: 40px;
     height: 40px;
     border-radius: 10px;
-    background: rgba(0, 168, 132, 0.1);
+    background: rgba(0, 156, 59, 0.1);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -917,7 +917,7 @@
 
 .admin-notification-icon .material-icons {
     font-size: 18px;
-    color: #00a884;
+    color: #009C3B;
 }
 
 .admin-notification-content {

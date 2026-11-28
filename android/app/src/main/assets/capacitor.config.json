@@ -1,6 +1,6 @@
 {
-	"appId": "br.com.client.chegoja",
-	"appName": "chegoja",
+	"appId": "br.com.movebrasil.app",
+	"appName": "movebrasil",
 	"webDir": "dist",
 	"server": {
 		"androidScheme": "https"

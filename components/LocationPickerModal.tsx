@@ -25,7 +25,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({ onLoca
         if (markerRef.current) {
             removeMarker(markerRef.current);
         }
-        markerRef.current = addMarker(handle, { lat: location.lat, lng: location.lng, color: '#00a884' });
+        markerRef.current = addMarker(handle, { lat: location.lat, lng: location.lng, color: '#009C3B' });
         setSelectedLocation({ ...location, address });
     };
 

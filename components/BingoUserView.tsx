@@ -142,7 +142,7 @@ export const BingoUserView: React.FC<BingoUserViewProps> = ({ currentUser, onClo
                         <span className="material-icons text-white">arrow_back</span>
                     </button>
                     <span className="material-icons text-yellow-400 text-3xl">casino</span>
-                    <h1 className="text-xl font-bold text-white tracking-wider">PRÊMIOS CHEGOJÁ</h1>
+                    <h1 className="text-xl font-bold text-white tracking-wider">PRÊMIOS MOVEBRASIL</h1>
                 </div>
                 <button onClick={onClose} className="text-white hover:text-gray-300">
                     <span className="material-icons">close</span>

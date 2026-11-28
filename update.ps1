@@ -1,7 +1,7 @@
-# Script de Atualizacao Automatica do App ZapCar
+# Script de Atualizacao Automatica do App MoveBrasil
 # Este script sincroniza o codigo local com o repositorio GitHub
 
-Write-Host "Iniciando atualizacao do app ZapCar..." -ForegroundColor Cyan
+Write-Host "Iniciando atualizacao do app MoveBrasil..." -ForegroundColor Cyan
 
 # Verificar se estamos em um repositorio Git
 if (-not (Test-Path ".git")) {

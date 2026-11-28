@@ -73,7 +73,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
         borderColor: error
             ? 'var(--color-error, #ef4444)'
             : isFocused
-                ? 'var(--color-primary, #00a884)'
+                ? 'var(--color-primary, #009C3B)'
                 : 'rgba(255, 255, 255, 0.1)',
         borderRadius: '12px',
         color: 'var(--color-text-primary, #ffffff)',
@@ -83,7 +83,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
         boxShadow: isFocused
             ? error
                 ? '0 0 0 3px rgba(239, 68, 68, 0.3)'
-                : '0 0 0 3px rgba(0, 168, 132, 0.3)'
+                : '0 0 0 3px rgba(0, 156, 59, 0.3)'
             : 'none',
         ...style,
     };
@@ -91,7 +91,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
     const iconStyle: React.CSSProperties = {
         position: 'absolute',
         [iconPosition]: '12px',
-        color: isFocused ? 'var(--color-primary, #00a884)' : 'var(--color-text-tertiary, #667781)',
+        color: isFocused ? 'var(--color-primary, #009C3B)' : 'var(--color-text-tertiary, #667781)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

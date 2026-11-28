@@ -1,7 +1,7 @@
 
 export const SUPABASE_SETUP_SQL = `
 -- =================================================================================
--- CONFIGURAÇÃO COMPLETA DO BANCO DE DADOS - CHEGOJÁ
+-- CONFIGURAÇÃO COMPLETA DO BANCO DE DADOS - MOVEBRASIL
 -- (Inclui: Perfis, Mensagens, Taxímetro, Bingo, Notificações, Pagamentos e Marquee)
 -- =================================================================================
 
@@ -75,11 +75,11 @@ CREATE TABLE IF NOT EXISTS public.app_settings (
     moto_price_km FLOAT DEFAULT 1.8,
     moto_price_min FLOAT DEFAULT 0.3,
     moto_start_distance_limit FLOAT DEFAULT 0.0,
-    marquee_text TEXT DEFAULT 'ENTRE E CONCORRA A PRÊMIOS TODA SEMANA! - PRÊMIOS CHEGOJÁ'
+    marquee_text TEXT DEFAULT 'ENTRE E CONCORRA A PRÊMIOS TODA SEMANA! - PRÊMIOS MOVEBRASIL'
 );
 
 -- Migração: Adicionar coluna marquee_text e limites de distância se não existirem
-ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS marquee_text TEXT DEFAULT 'ENTRE E CONCORRA A PRÊMIOS TODA SEMANA! - PRÊMIOS CHEGOJÁ';
+ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS marquee_text TEXT DEFAULT 'ENTRE E CONCORRA A PRÊMIOS TODA SEMANA! - PRÊMIOS MOVEBRASIL';
 ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS car_start_distance_limit FLOAT DEFAULT 0.0;
 ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS moto_start_distance_limit FLOAT DEFAULT 0.0;
 

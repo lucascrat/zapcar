@@ -69,7 +69,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(({
     } : {};
 
     const glowStyles: React.CSSProperties = glow ? {
-        boxShadow: '0 0 15px rgba(0, 168, 132, 0.4)',
+        boxShadow: '0 0 15px rgba(0, 156, 59, 0.4)',
     } : {};
 
     const combinedStyles: React.CSSProperties = {

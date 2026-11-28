@@ -15,7 +15,7 @@
 --   todas com senha, e-mail confirmado e histórico de login. Por isso "estar
 --   autenticado" NÃO é sinônimo de "ser admin", e nenhuma permissão sensível é
 --   concedida à role `authenticated`. A autorização passa sempre por
---   chegoja.is_admin(), que checa participação em chegoja.admin_users.
+--   movebrasil.is_admin(), que checa participação em movebrasil.admin_users.
 -- =================================================================================
 
 
@@ -25,13 +25,13 @@
 -- Tabela separada de `profiles` de propósito: os perfis existentes têm ids próprios
 -- referenciados por chaves estrangeiras (rides, messages...). Trocar o id de um
 -- perfil para casar com auth.uid() seria arriscado; a ligação é feita aqui.
-create table if not exists chegoja.admin_users (
+create table if not exists movebrasil.admin_users (
     user_id    uuid primary key references auth.users(id) on delete cascade,
     note       text,
     created_at timestamptz not null default now()
 );
 
-alter table chegoja.admin_users enable row level security;
+alter table movebrasil.admin_users enable row level security;
 -- Sem policies: a tabela fica invisível via PostgREST (anon e authenticated).
 -- Só as funções SECURITY DEFINER abaixo conseguem lê-la.
 
@@ -39,15 +39,15 @@ alter table chegoja.admin_users enable row level security;
 -- ---------------------------------------------------------------------------------
 -- 2. Helper de autorização
 -- ---------------------------------------------------------------------------------
-create or replace function chegoja.is_admin()
+create or replace function movebrasil.is_admin()
 returns boolean language sql stable security definer
-set search_path = chegoja, public
+set search_path = movebrasil, public
 as $fn$
-    select exists (select 1 from chegoja.admin_users where user_id = auth.uid());
+    select exists (select 1 from movebrasil.admin_users where user_id = auth.uid());
 $fn$;
 
-revoke execute on function chegoja.is_admin() from public;
-grant  execute on function chegoja.is_admin() to anon, authenticated;
+revoke execute on function movebrasil.is_admin() from public;
+grant  execute on function movebrasil.is_admin() to anon, authenticated;
 
 
 -- ---------------------------------------------------------------------------------
@@ -55,10 +55,10 @@ grant  execute on function chegoja.is_admin() to anon, authenticated;
 -- ---------------------------------------------------------------------------------
 -- A policy de leitura já existia com o nome `driver_plans_read` (SELECT / public /
 -- using true) e foi mantida: a tela de assinatura lista os planos antes de login.
-drop policy if exists "driver_plans_admin_write" on chegoja.driver_plans;
+drop policy if exists "driver_plans_admin_write" on movebrasil.driver_plans;
 create policy "driver_plans_admin_write"
-    on chegoja.driver_plans for all
-    using (chegoja.is_admin()) with check (chegoja.is_admin());
+    on movebrasil.driver_plans for all
+    using (movebrasil.is_admin()) with check (movebrasil.is_admin());
 
 
 -- ---------------------------------------------------------------------------------
@@ -67,33 +67,33 @@ create policy "driver_plans_admin_write"
 -- Antes: SECURITY DEFINER com ACL padrão (pública) e nenhuma validação — qualquer
 -- pessoa que lesse o JS do app conseguia apagar qualquer usuário do sistema.
 -- Agora: guarda explícita no topo. O corpo original foi preservado integralmente.
-create or replace function chegoja.admin_delete_user(user_id_param uuid)
+create or replace function movebrasil.admin_delete_user(user_id_param uuid)
 returns void
 language plpgsql
 security definer
-set search_path to 'public', 'chegoja'
+set search_path to 'public', 'movebrasil'
 as $function$
 BEGIN
-  IF NOT chegoja.is_admin() THEN
+  IF NOT movebrasil.is_admin() THEN
     RAISE EXCEPTION 'Acesso negado: apenas administradores podem remover usuarios.'
       USING ERRCODE = '42501';
   END IF;
 
-  UPDATE chegoja.rides SET driver_id = NULL WHERE driver_id = user_id_param;
-  UPDATE chegoja.rides SET client_id = NULL WHERE client_id = user_id_param;
+  UPDATE movebrasil.rides SET driver_id = NULL WHERE driver_id = user_id_param;
+  UPDATE movebrasil.rides SET client_id = NULL WHERE client_id = user_id_param;
 
-  DELETE FROM chegoja.messages WHERE sender_id = user_id_param OR receiver_id = user_id_param;
-  DELETE FROM chegoja.wallet_transactions WHERE user_id = user_id_param;
-  DELETE FROM chegoja.payment_requests WHERE user_id = user_id_param;
-  DELETE FROM chegoja.store_orders WHERE user_id = user_id_param;
-  DELETE FROM chegoja.bingo_cards WHERE user_id = user_id_param;
-  DELETE FROM chegoja.push_tokens WHERE user_id = user_id_param;
+  DELETE FROM movebrasil.messages WHERE sender_id = user_id_param OR receiver_id = user_id_param;
+  DELETE FROM movebrasil.wallet_transactions WHERE user_id = user_id_param;
+  DELETE FROM movebrasil.payment_requests WHERE user_id = user_id_param;
+  DELETE FROM movebrasil.store_orders WHERE user_id = user_id_param;
+  DELETE FROM movebrasil.bingo_cards WHERE user_id = user_id_param;
+  DELETE FROM movebrasil.push_tokens WHERE user_id = user_id_param;
 
-  UPDATE chegoja.notifications SET target_user_id = NULL WHERE target_user_id = user_id_param;
-  UPDATE chegoja.notifications SET sent_by = NULL WHERE sent_by = user_id_param;
+  UPDATE movebrasil.notifications SET target_user_id = NULL WHERE target_user_id = user_id_param;
+  UPDATE movebrasil.notifications SET sent_by = NULL WHERE sent_by = user_id_param;
 
-  DELETE FROM chegoja.subscriptions WHERE user_id = user_id_param;
-  DELETE FROM chegoja.profiles WHERE id = user_id_param;
+  DELETE FROM movebrasil.subscriptions WHERE user_id = user_id_param;
+  DELETE FROM movebrasil.profiles WHERE id = user_id_param;
   DELETE FROM auth.users WHERE id = user_id_param;
 END;
 $function$;
@@ -105,7 +105,7 @@ $function$;
 -- Primeiro crie a conta em Authentication > Users > Add user (Auto Confirm User).
 -- Depois rode, trocando o e-mail:
 --
--- insert into chegoja.admin_users (user_id, note)
+-- insert into movebrasil.admin_users (user_id, note)
 -- select id, 'admin principal' from auth.users where email = 'SEU-EMAIL-AQUI'
 -- on conflict (user_id) do nothing;
 

@@ -354,7 +354,7 @@ export const InstantStore: React.FC<InstantStoreProps> = ({ currentUser, onClose
                                         {product.name}
                                     </h3>
                                     <p className="text-gray-400 text-sm leading-relaxed mb-6 line-clamp-2">
-                                        {product.description || 'Um prêmio exclusivo para os melhores usuários do ChegoJá.'}
+                                        {product.description || 'Um prêmio exclusivo para os melhores usuários do MoveBrasil.'}
                                     </p>
 
                                     <div className="grid grid-cols-2 gap-4">
@@ -416,7 +416,7 @@ export const InstantStore: React.FC<InstantStoreProps> = ({ currentUser, onClose
                                 </button>
                                 <span className="font-bold">Pagamento Seguro</span>
                             </div>
-                            <span className="text-whatsapp-green font-black tracking-tighter italic">CHEGOJÁ</span>
+                            <span className="text-whatsapp-green font-black tracking-tighter italic">MOVEBRASIL</span>
                         </div>
 
                         <div className="p-6 md:p-8 overflow-y-auto">

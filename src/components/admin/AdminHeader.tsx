@@ -65,7 +65,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         width: '40px',
         height: '40px',
         borderRadius: '50%',
-        background: 'linear-gradient(135deg, #00a884 0%, #25d366 100%)',
+        background: 'linear-gradient(135deg, #009C3B 0%, #22B85A 100%)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

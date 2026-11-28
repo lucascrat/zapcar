@@ -1,4 +1,4 @@
-package br.com.client.chegoja;
+package br.com.movebrasil.app;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -72,10 +72,10 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         // "_v2": canais Android são imutáveis depois de criados (não dá pra corrigir o
         // som de um canal já existente) - versionado pra forçar recriação com o som
         // correto (res/raw/ubb.mp3) mesmo em aparelhos que já tinham o app instalado.
-        String channelId = (isRide || "ubb".equals(sound)) ? "special_alert_v2" : "chegoja_rides";
+        String channelId = (isRide || "ubb".equals(sound)) ? "special_alert_v2" : "movebrasil_rides";
 
         showSystemNotification(
-                title != null ? title : "chegoja",
+                title != null ? title : "movebrasil",
                 body != null ? body : "",
                 channelId,
                 data,
@@ -91,7 +91,7 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         Uri channelSound = getChannelSoundUri(ctx, channelId);
 
         // Garante que o canal existe mesmo se o app nunca abriu o JS que os cria
-        // (pushService.ts cria 'chegoja_rides' e 'special_alert' no login).
+        // (pushService.ts cria 'movebrasil_rides' e 'special_alert' no login).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel existing = manager.getNotificationChannel(channelId);
             if (existing == null) {

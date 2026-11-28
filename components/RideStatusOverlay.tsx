@@ -150,7 +150,7 @@ export const RideStatusOverlay: React.FC<RideStatusOverlayProps> = ({ ride, onCa
                                 <span className="material-icons text-5xl text-green-500">check_circle</span>
                             </div>
                             <h3 className="text-xl font-bold text-white mb-2">Corrida Finalizada</h3>
-                            <p className="text-gray-400 text-sm max-w-xs mb-8">Obrigado por viajar com o ChegoJá! Avalie seu motorista.</p>
+                            <p className="text-gray-400 text-sm max-w-xs mb-8">Obrigado por viajar com o MoveBrasil! Avalie seu motorista.</p>
 
                             <button
                                 onClick={onCancel} // Reusing cancel to close overlay
@@ -235,7 +235,7 @@ export const RideStatusOverlay: React.FC<RideStatusOverlayProps> = ({ ride, onCa
                                         Chat no App
                                     </button>
                                     <button
-                                        className="w-16 h-16 bg-[#25D366] hover:bg-[#20bd5c] text-white rounded-2xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
+                                        className="w-16 h-16 bg-[#22B85A] hover:bg-[#20bd5c] text-white rounded-2xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
                                         onClick={() => {
                                             const phone = ride.driver?.phone?.replace(/\D/g, '');
                                             if (phone) {

@@ -300,7 +300,7 @@ export function addMarker(handle: MapHandle, opts: {
     }
 
     if (handle.provider === 'google') {
-        const element = opts.element || buildDotElement(opts.color || '#00a884');
+        const element = opts.element || buildDotElement(opts.color || '#009C3B');
         const overlayMarker = new GoogleOverlayMarker(handle.raw as google.maps.Map, {
             lat: opts.lat, lng: opts.lng, element, rotation: opts.rotation,
             popupHtml: opts.popupHtml, popupOpen: opts.popupOpen, onClick: opts.onClick,
@@ -310,7 +310,7 @@ export function addMarker(handle: MapHandle, opts: {
 
     const marker = new mapboxgl.Marker({
         element: opts.element,
-        color: opts.element ? undefined : (opts.color || '#00a884'),
+        color: opts.element ? undefined : (opts.color || '#009C3B'),
         rotationAlignment: 'map',
     }).setLngLat([opts.lng, opts.lat]);
 
@@ -379,8 +379,8 @@ export function removeMarker(markerHandle: MarkerHandle | null | undefined): voi
 // ============================================================================
 // Rota (linha)
 // ============================================================================
-const ROUTE_SOURCE_ID = 'chegoja-route';
-const ROUTE_LAYER_ID = 'chegoja-route-line';
+const ROUTE_SOURCE_ID = 'movebrasil-route';
+const ROUTE_LAYER_ID = 'movebrasil-route-line';
 
 export function drawRoute(handle: MapHandle, coordinates: [number, number][], style: { color: string; width: number; opacity?: number }): void {
     if (handle.provider === 'google') {
@@ -453,8 +453,8 @@ export function clearRoute(handle: MapHandle): void {
 // ============================================================================
 // Heatmap
 // ============================================================================
-const HEATMAP_SOURCE_ID = 'chegoja-heatmap';
-const HEATMAP_LAYER_ID = 'chegoja-heatmap-layer';
+const HEATMAP_SOURCE_ID = 'movebrasil-heatmap';
+const HEATMAP_LAYER_ID = 'movebrasil-heatmap-layer';
 
 export function addHeatmap(handle: MapHandle, points: { lat: number; lng: number }[], opts?: { radius?: number; opacity?: number }): void {
     if (handle.provider === 'google') {

@@ -11,7 +11,7 @@
 --
 -- DUAS DESCOBERTAS QUE MOTIVARAM ESTE SCRIPT:
 --
---  1. O RLS estava DESLIGADO em chegoja.profiles. As três policies existentes
+--  1. O RLS estava DESLIGADO em movebrasil.profiles. As três policies existentes
 --     (profiles_public_read, profiles_insert, profiles_self_update) nunca foram
 --     aplicadas - davam aparência de proteção sem proteger nada.
 --
@@ -24,7 +24,7 @@
 -- ---------------------------------------------------------------------------------
 -- 1. UPDATE: anon só escreve nas colunas operacionais
 -- ---------------------------------------------------------------------------------
-revoke update on chegoja.profiles from anon;
+revoke update on movebrasil.profiles from anon;
 
 grant update (
     username, phone, password, status, avatar_url,
@@ -36,7 +36,7 @@ grant update (
     -- as compras da loja são disparadas pelo cliente. Fechar aqui quebraria o
     -- fluxo de pagamento. Ver "PENDENTE" no rodapé.
     subscription_expires_at, wallet_coins, financial_balance
-) on chegoja.profiles to anon;
+) on movebrasil.profiles to anon;
 
 -- Fora da lista (anon não escreve): id, created_at, role, is_approved
 -- `authenticated` mantém o UPDATE amplo: é por ali que o admin aprova motorista
@@ -46,17 +46,17 @@ grant update (
 -- ---------------------------------------------------------------------------------
 -- 2. Ligar o RLS (as policies eram inertes)
 -- ---------------------------------------------------------------------------------
-alter table chegoja.profiles enable row level security;
+alter table movebrasil.profiles enable row level security;
 
 
 -- ---------------------------------------------------------------------------------
 -- 3. INSERT: cadastro segue aberto, mas não nasce admin nem aprovado
 -- ---------------------------------------------------------------------------------
-drop policy if exists profiles_insert on chegoja.profiles;
-create policy profiles_insert on chegoja.profiles
+drop policy if exists profiles_insert on movebrasil.profiles;
+create policy profiles_insert on movebrasil.profiles
     for insert
     with check (
-        chegoja.is_admin()
+        movebrasil.is_admin()
         or (role in ('client','driver') and coalesce(is_approved, false) = false)
     );
 
@@ -66,9 +66,9 @@ create policy profiles_insert on chegoja.profiles
 -- ---------------------------------------------------------------------------------
 -- A limpeza de perfis duplicados (services/supabaseClient.ts) apaga direto na
 -- tabela e roda pelo painel, já autenticado como admin.
-drop policy if exists profiles_admin_delete on chegoja.profiles;
-create policy profiles_admin_delete on chegoja.profiles
-    for delete using (chegoja.is_admin());
+drop policy if exists profiles_admin_delete on movebrasil.profiles;
+create policy profiles_admin_delete on movebrasil.profiles
+    for delete using (movebrasil.is_admin());
 
 
 -- ---------------------------------------------------------------------------------

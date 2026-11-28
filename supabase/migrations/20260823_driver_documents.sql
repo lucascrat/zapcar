@@ -5,16 +5,16 @@
 -- Aplicar no Supabase Dashboard → SQL Editor → Execute
 -- =================================================================================
 
-ALTER TABLE chegoja.profiles ADD COLUMN IF NOT EXISTS doc_cnh_url text;
-ALTER TABLE chegoja.profiles ADD COLUMN IF NOT EXISTS doc_address_proof_url text;
-ALTER TABLE chegoja.profiles ADD COLUMN IF NOT EXISTS work_city text;
+ALTER TABLE movebrasil.profiles ADD COLUMN IF NOT EXISTS doc_cnh_url text;
+ALTER TABLE movebrasil.profiles ADD COLUMN IF NOT EXISTS doc_address_proof_url text;
+ALTER TABLE movebrasil.profiles ADD COLUMN IF NOT EXISTS work_city text;
 
 -- register_driver nunca recebia a foto de perfil escolhida no cadastro (o avatar
 -- só era salvo no fallback de inserção direta, que só roda quando essa RPC
 -- falha) - por isso motoristas ficavam sem foto mesmo tendo escolhido uma.
 -- Adiciona os novos parâmetros no fim, todos com DEFAULT, então não quebra
 -- nenhuma chamada existente.
-CREATE OR REPLACE FUNCTION chegoja.register_driver(
+CREATE OR REPLACE FUNCTION movebrasil.register_driver(
   p_username text,
   p_phone text,
   p_password text,
@@ -27,19 +27,19 @@ CREATE OR REPLACE FUNCTION chegoja.register_driver(
   p_doc_address_proof_url text DEFAULT NULL::text,
   p_work_city text DEFAULT NULL::text
 )
-RETURNS chegoja.profiles
+RETURNS movebrasil.profiles
 LANGUAGE plpgsql
 SECURITY DEFINER
 AS $function$
 DECLARE
-  new_profile chegoja.profiles;
+  new_profile movebrasil.profiles;
 BEGIN
   -- Verificar se username já existe
-  IF EXISTS (SELECT 1 FROM chegoja.profiles WHERE username = p_username) THEN
+  IF EXISTS (SELECT 1 FROM movebrasil.profiles WHERE username = p_username) THEN
     RAISE EXCEPTION 'Username already exists';
   END IF;
 
-  INSERT INTO chegoja.profiles (
+  INSERT INTO movebrasil.profiles (
     username,
     phone,
     password,
@@ -79,6 +79,6 @@ $function$;
 -- Adicionar parâmetros muda a assinatura da função para o Postgres, então
 -- CREATE OR REPLACE criou uma segunda função (overload) em vez de substituir -
 -- remove a assinatura antiga de 7 parâmetros pra não ficarem duas.
-DROP FUNCTION IF EXISTS chegoja.register_driver(text, text, text, text, text, text, text);
+DROP FUNCTION IF EXISTS movebrasil.register_driver(text, text, text, text, text, text, text);
 
-GRANT EXECUTE ON FUNCTION chegoja.register_driver(text, text, text, text, text, text, text, text, text, text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION movebrasil.register_driver(text, text, text, text, text, text, text, text, text, text, text) TO anon, authenticated;

@@ -301,7 +301,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
         // Subscription Realtime para Settings
         const settingsSub = supabase
             .channel('admin_settings_sync')
-            .on('postgres_changes', { event: '*', schema: 'chegoja', table: 'app_settings' }, (payload) => {
+            .on('postgres_changes', { event: '*', schema: 'movebrasil', table: 'app_settings' }, (payload) => {
                 console.log('[Admin Realtime] Settings atualizado:', payload.new);
                 setAppSettings(payload.new as AppSettings);
             })
@@ -313,7 +313,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
         // só corrige o campo que mudou no motorista já carregado.
         const driversStatusSub = supabase
             .channel('admin_drivers_status')
-            .on('postgres_changes', { event: '*', schema: 'chegoja', table: 'profiles', filter: 'role=eq.driver' }, (payload) => {
+            .on('postgres_changes', { event: '*', schema: 'movebrasil', table: 'profiles', filter: 'role=eq.driver' }, (payload) => {
                 if (payload.eventType === 'DELETE') {
                     const removedId = (payload.old as any)?.id;
                     if (removedId) setDrivers(prev => prev.filter(d => d.id !== removedId));
@@ -470,7 +470,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
                 .channel('dispatch-rides')
                 .on('postgres_changes', {
                     event: '*',
-                    schema: 'chegoja',
+                    schema: 'movebrasil',
                     table: 'rides',
                     filter: `client_id=eq.${centralClientId}`
                 }, (payload) => {
@@ -1004,7 +1004,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
                 // Enviar notificação push para o motorista aprovado
                 sendNotification(
                     "Cadastro Aprovado! ✅",
-                    "Seja bem-vindo ao ChegoJá! Você já pode ficar online e receber corridas.",
+                    "Seja bem-vindo ao MoveBrasil! Você já pode ficar online e receber corridas.",
                     'user',
                     { targetUserId: id, sound: 'default' }
                 ).catch(err => console.error("Erro ao notificar aprovação:", err));
@@ -1451,7 +1451,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
                             <div className="flex flex-col items-center justify-center h-full text-center p-8 bg-gray-50/50">
                                 <span className="material-icons text-7xl text-gray-200 mb-4">settings_suggest</span>
                                 <h3 className="text-xl font-bold text-gray-400">Selecione um motorista ou use o menu rápido</h3>
-                                <p className="text-gray-400 max-w-xs mt-2">Use as ações rápidas ao lado para gerenciar globais do sistema ChegoJá</p>
+                                <p className="text-gray-400 max-w-xs mt-2">Use as ações rápidas ao lado para gerenciar globais do sistema MoveBrasil</p>
                             </div>
                         )}
                         {/* Pagination Controls */}
@@ -1659,7 +1659,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
                                                         className="w-full text-xs p-1 border rounded bg-white text-gray-600"
                                                     >
                                                         <option value="default">Padrão do Sistema</option>
-                                                        <option value="ubb">🔔 ChegoJá Especial (Efeito Shopee)</option>
+                                                        <option value="ubb">🔔 MoveBrasil Especial (Efeito Shopee)</option>
                                                         <option value="silent">Silencioso</option>
                                                     </select>
                                                 </div>
@@ -1733,7 +1733,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
                                                     onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
                                                     className="w-full p-3 border border-gray-300 rounded-lg text-sm focus:ring-2 ring-blue-500/20 outline-none text-gray-900"
                                                     required
-                                                    placeholder="Ex: Camiseta ChegoJá"
+                                                    placeholder="Ex: Camiseta MoveBrasil"
                                                 />
                                             </div>
 
@@ -2059,7 +2059,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
                                                 type="text"
                                                 value={newSessionName}
                                                 onChange={(e) => setNewSessionName(e.target.value)}
-                                                placeholder="Nome da nova sessão (ex: chegoja)"
+                                                placeholder="Nome da nova sessão (ex: movebrasil)"
                                                 className="flex-1 p-2 border rounded text-gray-900"
                                             />
                                             <button

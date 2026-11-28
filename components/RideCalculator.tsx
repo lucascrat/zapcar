@@ -156,14 +156,14 @@ export const RideCalculator: React.FC<RideCalculatorProps> = ({ currentUser, onC
                 removeMarker(endMarker.current);
                 startMarker.current = addMarker(handle, {
                     lat: originPoint.lat, lng: originPoint.lng,
-                    element: pinMarker('<svg width="32" height="32" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="20" r="16" fill="#111B21" stroke="#25D366" stroke-width="4"/><circle cx="20" cy="20" r="5" fill="white"/></svg>'),
+                    element: pinMarker('<svg width="32" height="32" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="20" r="16" fill="#111B21" stroke="#22B85A" stroke-width="4"/><circle cx="20" cy="20" r="5" fill="white"/></svg>'),
                 });
                 endMarker.current = addMarker(handle, {
                     lat: destPoint.lat, lng: destPoint.lng,
                     element: pinMarker('<svg width="32" height="32" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="32" height="32" rx="8" fill="#111B21" stroke="#FF4444" stroke-width="4"/><path d="M14 10V30M14 12C14 12 17 10 20 10C23 10 26 14 29 14V22C29 22 26 18 23 18C20 18 17 22 14 22" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'),
                 });
 
-                drawRoute(handle, route.geometry.coordinates as [number, number][], { color: '#25D366', width: 6 });
+                drawRoute(handle, route.geometry.coordinates as [number, number][], { color: '#22B85A', width: 6 });
                 fitBounds(handle, route.geometry.coordinates as [number, number][], 40);
             }
 

@@ -8,7 +8,7 @@ const env = (import.meta as any).env || {};
 
 export const SUPABASE_URL = env.VITE_SUPABASE_URL || '';
 export const SUPABASE_ANON_KEY = env.VITE_SUPABASE_ANON_KEY || '';
-export const SUPABASE_SCHEMA = env.VITE_SUPABASE_SCHEMA || 'chegoja';
+export const SUPABASE_SCHEMA = env.VITE_SUPABASE_SCHEMA || 'movebrasil';
 
 // Validação: Avisar no console se variáveis críticas estão faltando
 if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
@@ -16,7 +16,7 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 }
 
 // O nome da aplicação usado em toda a interface
-export const APP_NAME = "ChegoJá";
+export const APP_NAME = "MoveBrasil";
 
 // EFÍ CONFIG - O Client ID/Secret ficam SÓ no servidor (Supabase Edge Function
 // efi-payment), nunca em variável VITE_* (essas são embutidas no bundle público

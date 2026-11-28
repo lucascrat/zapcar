@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ChegoJá Design System - Component Styles
+   MoveBrasil Design System - Component Styles
    ========================================================================== */
 
 /* ========== Buttons ========== */
@@ -208,7 +208,7 @@
 }
 
 .badge-success {
-    background: rgba(0, 168, 132, 0.2);
+    background: rgba(0, 156, 59, 0.2);
     color: var(--color-success-light);
 }
 

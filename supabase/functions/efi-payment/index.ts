@@ -35,7 +35,7 @@ const COB_BASE = EFI_ENV === "homolog" ? "https://cobrancas-h.api.efipay.com.br"
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-  db: { schema: "chegoja" },
+  db: { schema: "movebrasil" },
 });
 
 // mTLS client usado em TODAS as chamadas pra API da Efí
@@ -147,10 +147,10 @@ async function resolveAmount(planId: string | undefined, product: any): Promise<
   if (planId) {
     const { data, error } = await supabase.from("driver_plans").select("price, title").eq("id", planId).single();
     if (error || !data) throw new Error("Plano inválido");
-    return { amount: Number(data.price), description: `Assinatura ChegoJá - ${data.title}`, planTitle: data.title };
+    return { amount: Number(data.price), description: `Assinatura MoveBrasil - ${data.title}`, planTitle: data.title };
   }
   if (product && typeof product.price_brl === "number") {
-    return { amount: Number(product.price_brl), description: product.name || "Compra ChegoJá" };
+    return { amount: Number(product.price_brl), description: product.name || "Compra MoveBrasil" };
   }
   throw new Error("Não foi possível determinar o valor do pagamento (sem planId nem product).");
 }
@@ -170,7 +170,7 @@ async function actionCreatePix(body: any) {
 
   const cpf = onlyDigits(payerData.cpf);
   const cnpj = cpf.length === 14 ? cpf : undefined;
-  const payerName = [payerData.firstName, payerData.lastName].filter(Boolean).join(" ").trim() || user.username || "Cliente ChegoJá";
+  const payerName = [payerData.firstName, payerData.lastName].filter(Boolean).join(" ").trim() || user.username || "Cliente MoveBrasil";
 
   const reference = buildReference({ ...payerData, __userId: user.id }, planId);
   const txid = generateTxid();
@@ -233,7 +233,7 @@ async function actionCard(body: any) {
   const { amount, description } = await resolveAmount(planId, payerData?.product);
 
   const cpf = onlyDigits(payerData.cpf);
-  const payerName = [payerData.firstName, payerData.lastName].filter(Boolean).join(" ").trim() || "Cliente ChegoJá";
+  const payerName = [payerData.firstName, payerData.lastName].filter(Boolean).join(" ").trim() || "Cliente MoveBrasil";
   const reference = payerData?.reference || `pay-${Date.now()}`;
 
   // 1. Criar cobrança
@@ -384,7 +384,7 @@ async function requireAdmin(req: any): Promise<void> {
   if (!token) throw new Error("Não autorizado");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
   const userClient = createClient(SUPABASE_URL, anonKey, {
-    db: { schema: "chegoja" },
+    db: { schema: "movebrasil" },
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
   const { data: isAdmin, error } = await userClient.rpc("is_admin");
@@ -503,7 +503,7 @@ async function actionPayout(req: any, body: any) {
       method: "PUT",
       body: {
         valor: amount.toFixed(2),
-        pagador: { chave: EFI_PIX_KEY_SEND, infoPagador: "Saque ChegoJá" },
+        pagador: { chave: EFI_PIX_KEY_SEND, infoPagador: "Saque MoveBrasil" },
         favorecido,
       },
     });

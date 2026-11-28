@@ -16,7 +16,7 @@ const statusColors: Record<string, string> = {
     accepted: 'rgba(59, 130, 246, 0.15)',
     en_route: 'rgba(59, 130, 246, 0.15)',
     arrived: 'rgba(139, 92, 246, 0.15)',
-    started: 'rgba(0, 168, 132, 0.15)',
+    started: 'rgba(0, 156, 59, 0.15)',
     waiting_payment: 'rgba(236, 72, 153, 0.15)', // Pink para aguardando pagamento
     finished: 'rgba(16, 185, 129, 0.15)',
     cancelled: 'rgba(239, 68, 68, 0.15)',
@@ -64,11 +64,11 @@ export const AdminDispatchView: React.FC = () => {
 
         // Subscription com Debounce para evitar "piscar" ou duplicar em updates rápidos
         const channel = supabase.channel('rides_dispatch')
-            .on('postgres_changes', { event: '*', schema: 'chegoja', table: 'rides' }, () => {
+            .on('postgres_changes', { event: '*', schema: 'movebrasil', table: 'rides' }, () => {
                 if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
                 loadTimeoutRef.current = setTimeout(loadData, 1000);
             })
-            .on('postgres_changes', { event: '*', schema: 'chegoja', table: 'profiles' }, () => {
+            .on('postgres_changes', { event: '*', schema: 'movebrasil', table: 'profiles' }, () => {
                 if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
                 loadTimeoutRef.current = setTimeout(loadData, 1000);
             })

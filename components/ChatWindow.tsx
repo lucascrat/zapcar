@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Message, UserProfile, UserRole } from '../types';
 import { sendMessage, generateUUID, markMessagesAsRead } from '../services/supabaseClient';
 import { soundService } from '../services/soundService';
@@ -60,7 +60,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ currentUser, chatPartner
     // Notificação push (FCM) - garante que o destinatário veja a mensagem na
     // tela do celular (barra de notificações/tela bloqueada) mesmo com o app
     // minimizado ou fechado, igual às notificações de corrida/aprovação.
-    const senderLabel = currentUser.role === UserRole.ADMIN ? 'Suporte ChegoJá' : (currentUser.username || 'Nova mensagem');
+    const senderLabel = currentUser.role === UserRole.ADMIN ? 'Suporte MoveBrasil' : (currentUser.username || 'Nova mensagem');
     sendNotification(
       senderLabel,
       textToSend.length > 120 ? `${textToSend.slice(0, 117)}...` : textToSend,

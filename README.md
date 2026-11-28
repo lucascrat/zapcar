@@ -1,7 +1,7 @@
 
-# ChegoJá - Mobilidade Urbana
+# MoveBrasil Mobilidade
 
-O **ChegoJá** é uma plataforma de mobilidade urbana moderna, focada na comunicação ágil entre passageiros e motoristas (Carros e Motos). O app oferece chat em tempo real, chamadas de voz, localização e taxímetro integrado.
+O **MoveBrasil** é uma plataforma de mobilidade urbana moderna, focada na comunicação ágil entre passageiros e motoristas (Carros e Motos). O app oferece chat em tempo real, chamadas de voz, localização e taxímetro integrado.
 
 ---
 
@@ -9,7 +9,7 @@ O **ChegoJá** é uma plataforma de mobilidade urbana moderna, focada na comunic
 
 A maneira mais fácil de colocar este projeto no ar é usando a Vercel.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fseu-usuario%2Fchegoja&env=VITE_API_KEY)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fseu-usuario%2Fmovebrasil&env=VITE_API_KEY)
 
 ### ⚠️ Passo a Passo Obrigatório:
 

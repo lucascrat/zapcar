@@ -1,10 +1,10 @@
 {
-  "name": "ChegoJá",
-  "short_name": "ChegoJá",
+  "name": "MoveBrasil",
+  "short_name": "MoveBrasil",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#111b21",
-  "theme_color": "#00a884",
+  "theme_color": "#009C3B",
   "description": "O melhor aplicativo de mobilidade urbana do Brasil",
   "orientation": "portrait",
   "icons": [

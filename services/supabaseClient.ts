@@ -4,10 +4,10 @@ import { Message, UserProfile, UserRole, DriverStatus, AppSettings, BingoSetting
 import { hashPassword } from '../utils/passwordHash';
 import { sendNotification } from './notificationSender';
 
-// ATENÇÃO AO ADICIONAR COLUNA AQUI: `chegoja.profiles` tem GRANT por COLUNA, não
+// ATENÇÃO AO ADICIONAR COLUNA AQUI: `movebrasil.profiles` tem GRANT por COLUNA, não
 // por tabela (consequência do lockdown de `password`). Coluna nova NÃO herda os
 // grants, então entrar aqui sem o
-//   grant select (nova_coluna) on chegoja.profiles to anon, authenticated;
+//   grant select (nova_coluna) on movebrasil.profiles to anon, authenticated;
 // derruba TODA leitura de perfil do app com "permission denied for table
 // profiles" - o PostgREST recusa a query inteira, não só a coluna. Rode o grant
 // ANTES de subir o front. (Aconteceu com full_name em 2026-08-28.)
@@ -494,7 +494,7 @@ export const fetchAppSettings = async (): Promise<AppSettings> => {
     night_end_time: '23:59',
     dawn_start_time: '00:00',
     dawn_end_time: '05:00',
-    marquee_text: 'ENTRE E CONCORRA A PRÊMIOS TODA SEMANA! - PRÊMIOS CHEGOJÁ',
+    marquee_text: 'ENTRE E CONCORRA A PRÊMIOS TODA SEMANA! - PRÊMIOS MOVEBRASIL',
     coin_value_brl: 1.0
   };
 
@@ -1210,7 +1210,7 @@ export const registerDriver = async (
 export const loginUser = async (identifier: string, password?: string, role?: UserRole): Promise<UserProfile | null> => {
   try {
     // A verificação de senha roda inteira dentro do banco (RPC SECURITY DEFINER
-    // chegoja.verify_login, ver supabase/migrations/20260819_login_rpc_and_password_lockdown.sql).
+    // movebrasil.verify_login, ver supabase/migrations/20260819_login_rpc_and_password_lockdown.sql).
     // Antes disso, o hash de senha era buscado com a chave anon pública e
     // comparado aqui no navegador - qualquer um com a chave conseguia ler o
     // hash de qualquer usuário. Agora a coluna password nem é mais legível via
@@ -2121,7 +2121,7 @@ export const createPaymentRequest = async (
 ): Promise<{ success: boolean; message: string; autoPaid?: boolean }> => {
   try {
     // Checagem de saldo + débito + criação do pedido numa transação atômica no
-    // banco (chegoja.request_payout). O INSERT direto em payment_requests foi
+    // banco (movebrasil.request_payout). O INSERT direto em payment_requests foi
     // revogado dos roles anon/authenticated na migration 20260827_auto_payout.sql.
     const { data, error } = await supabase.rpc('request_payout', {
       p_user_id: userId,
@@ -2483,7 +2483,7 @@ export const updateStoreOrderStatus = async (orderId: string, status: 'delivered
 
 export const payDriverBalance = async (driverId: string, amount: number): Promise<boolean> => {
   try {
-    // RPC atômica (chegoja.decrement_financial_balance_if_available): faz o
+    // RPC atômica (movebrasil.decrement_financial_balance_if_available): faz o
     // check de saldo suficiente e o débito num único UPDATE no banco, evitando
     // a corrida de "ler saldo em JS, escrever de volta" que fazia dois débitos
     // concorrentes se sobrescreverem (um deles simplesmente desaparecia).
@@ -2509,7 +2509,7 @@ export const payDriverBalance = async (driverId: string, amount: number): Promis
 
 export const updateDriverBalanceForCoupon = async (driverId: string, amount: number, rideId: string): Promise<boolean> => {
   try {
-    // RPC atômica (chegoja.increment_financial_balance): incrementa direto no
+    // RPC atômica (movebrasil.increment_financial_balance): incrementa direto no
     // banco (financial_balance = financial_balance + amount_param) em vez de
     // ler o saldo em JS e escrever de volta - essa versão antiga perdia
     // crédito quando duas corridas com cupom terminavam quase juntas (as duas
@@ -2542,7 +2542,7 @@ export const updateDriverBalanceForCoupon = async (driverId: string, amount: num
  * feito pelo painel admin. `amount` positivo credita, negativo debita.
  *
  * Usa a mesma RPC atômica das outras operações de saldo
- * (chegoja.increment_financial_balance) e registra a movimentação em
+ * (movebrasil.increment_financial_balance) e registra a movimentação em
  * wallet_transactions pro histórico da carteira do motorista bater.
  * Falha no registro do histórico não desfaz o ajuste (o saldo já mudou),
  * só loga um warning - mesmo padrão de addCoinsToUser/updateDriverBalanceForCoupon.
@@ -2918,7 +2918,7 @@ export const uploadStoreProductImage = async (file: File): Promise<string | null
 };
 
 /**
- * CATEGORIAS DE VEÍCULO (chegoja.vehicle_categories) - substitui o antigo par
+ * CATEGORIAS DE VEÍCULO (movebrasil.vehicle_categories) - substitui o antigo par
  * fixo car/motorcycle por uma lista cadastrável pelo admin. Ver types.ts
  * (VehicleCategory) e services/pricing.ts (cálculo de preço unificado).
  */

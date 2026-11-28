@@ -1,11 +1,11 @@
 -- =================================================================================
 -- PAGAMENTO DE PLANO NAO LIBERA SOZINHO (fica esperando pra sempre mesmo apos pagar)
 --
--- Causa raiz confirmada direto no banco: chegoja.efi_payments (tabela que
+-- Causa raiz confirmada direto no banco: movebrasil.efi_payments (tabela que
 -- registra cada cobranca Pix/cartao criada) tem ZERO linhas - nunca, desde
 -- que a tabela existe. A Edge Function efi-payment roda com
 -- SUPABASE_SERVICE_ROLE_KEY (role 'service_role'), mas esse role nunca
--- recebeu GRANT nenhum em chegoja.efi_payments (confirmado: SELECT/INSERT/
+-- recebeu GRANT nenhum em movebrasil.efi_payments (confirmado: SELECT/INSERT/
 -- UPDATE/DELETE ausentes - só 'postgres' tinha acesso). RLS nem chega a
 -- entrar em jogo aqui (esta desabilitada nessa tabela) - e' pura falta de
 -- GRANT, mesmo padrao ja visto em driver_plans/vehicle_categories nesta
@@ -27,10 +27,10 @@
 -- Aplicar no Supabase Dashboard → SQL Editor → Execute
 -- =================================================================================
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON chegoja.efi_payments TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON movebrasil.efi_payments TO service_role;
 
 -- Mesmo problema, oversight desta propria sessao: a tabela vehicle_categories
 -- (categorias de veiculo) tambem ficou sem GRANT pro service_role - nenhuma
 -- Edge Function usa essa tabela hoje, mas corrige de qualquer forma pra nao
 -- deixar a mesma pegadinha esperando por uma futura integracao.
-GRANT SELECT, INSERT, UPDATE, DELETE ON chegoja.vehicle_categories TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON movebrasil.vehicle_categories TO service_role;

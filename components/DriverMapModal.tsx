@@ -41,7 +41,7 @@ export const DriverMapModal: React.FC<DriverMapModalProps> = ({ clientLocation, 
             mapInstanceRef.current = handle;
 
             addMarker(handle, { lat: driverLocation.lat, lng: driverLocation.lng, element: pinMarker('#2563EB') });
-            addMarker(handle, { lat: clientLocation.lat, lng: clientLocation.lng, element: pinMarker('#25D366') });
+            addMarker(handle, { lat: clientLocation.lat, lng: clientLocation.lng, element: pinMarker('#22B85A') });
 
             try {
                 const route = await getDirections(
@@ -60,7 +60,7 @@ export const DriverMapModal: React.FC<DriverMapModalProps> = ({ clientLocation, 
                 setDistance(`${distanceKm.toFixed(1)} km`);
                 setDuration(`${durationMin} min`);
 
-                drawRoute(handle, route.geometry.coordinates as [number, number][], { color: '#00a884', width: 6 });
+                drawRoute(handle, route.geometry.coordinates as [number, number][], { color: '#009C3B', width: 6 });
                 fitBounds(handle, route.geometry.coordinates as [number, number][], 60);
             } catch (e) {
                 console.error("Directions request failed", e);

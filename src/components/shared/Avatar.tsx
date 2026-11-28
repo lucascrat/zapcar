@@ -32,7 +32,7 @@ const sizeValues: Record<AvatarSize, number> = {
 
 // Status colors
 const statusColors: Record<AvatarStatus, string> = {
-    online: '#00a884',
+    online: '#009C3B',
     offline: '#667781',
     busy: '#ef4444',
     away: '#f59e0b',
@@ -51,7 +51,7 @@ const getInitials = (name: string): string => {
 // Generate color from name
 const getColorFromName = (name: string): string => {
     const colors = [
-        '#00a884', '#25d366', '#3b82f6', '#8b5cf6',
+        '#009C3B', '#22B85A', '#3b82f6', '#8b5cf6',
         '#ec4899', '#f59e0b', '#ef4444', '#10b981',
     ];
     let hash = 0;
@@ -90,7 +90,7 @@ export const Avatar: React.FC<AvatarProps> = ({
         cursor: onClick ? 'pointer' : 'default',
         ...(ring && {
             padding: 3,
-            background: 'linear-gradient(135deg, #00a884 0%, #25d366 100%)',
+            background: 'linear-gradient(135deg, #009C3B 0%, #22B85A 100%)',
         }),
         ...style,
     };

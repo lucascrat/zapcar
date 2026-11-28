@@ -7,7 +7,7 @@ export type MapProvider = 'google' | 'mapbox';
 
 declare global {
     interface Window {
-        __chegojaGmapsCallback__?: () => void;
+        __movebrasilGmapsCallback__?: () => void;
     }
 }
 
@@ -32,14 +32,14 @@ export function initMapProvider(apiKey: string, timeoutMs = 8000): Promise<MapPr
             resolve('mapbox');
         }, timeoutMs);
 
-        window.__chegojaGmapsCallback__ = () => {
+        window.__movebrasilGmapsCallback__ = () => {
             clearTimeout(timeout);
             resolve('google');
         };
 
         const script = document.createElement('script');
         script.async = true;
-        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&language=pt-BR&region=BR&loading=async&callback=__chegojaGmapsCallback__`;
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&language=pt-BR&region=BR&loading=async&callback=__movebrasilGmapsCallback__`;
         script.onerror = () => {
             clearTimeout(timeout);
             console.warn('[googleMapsLoader] Erro ao carregar script do Google Maps, usando Mapbox como fallback.');

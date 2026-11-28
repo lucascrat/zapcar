@@ -31,7 +31,7 @@
 -- ---------------------------------------------------------------------------------
 -- 1. RPC de login
 -- ---------------------------------------------------------------------------------
-create or replace function chegoja.verify_login(
+create or replace function movebrasil.verify_login(
     p_identifier text,
     p_password text default null,
     p_role text default null
@@ -39,10 +39,10 @@ create or replace function chegoja.verify_login(
 returns jsonb
 language plpgsql
 security definer
-set search_path = chegoja, public, extensions
+set search_path = movebrasil, public, extensions
 as $fn$
 declare
-    v_profile chegoja.profiles;
+    v_profile movebrasil.profiles;
     v_valid boolean := false;
     v_salt text;
     v_hash text;
@@ -51,7 +51,7 @@ declare
     v_new_hash text;
 begin
     select * into v_profile
-    from chegoja.profiles p
+    from movebrasil.profiles p
     where (p.username = p_identifier or p.phone = p_identifier)
       and (p_role is null or p.role = p_role)
     limit 1;
@@ -95,7 +95,7 @@ begin
         v_new_salt := encode(extensions.gen_random_bytes(16), 'hex');
         v_new_hash := encode(extensions.digest(v_new_salt || p_password, 'sha256'), 'hex');
 
-        update chegoja.profiles
+        update movebrasil.profiles
         set password = 'sha256$' || v_new_salt || '$' || v_new_hash
         where id = v_profile.id;
 
@@ -107,8 +107,8 @@ begin
 end;
 $fn$;
 
-revoke all on function chegoja.verify_login(text, text, text) from public;
-grant execute on function chegoja.verify_login(text, text, text) to anon, authenticated;
+revoke all on function movebrasil.verify_login(text, text, text) from public;
+grant execute on function movebrasil.verify_login(text, text, text) to anon, authenticated;
 
 
 -- ---------------------------------------------------------------------------------
@@ -116,7 +116,7 @@ grant execute on function chegoja.verify_login(text, text, text) to anon, authen
 -- ---------------------------------------------------------------------------------
 -- Mesma técnica já usada em 20260801_profiles_hardening.sql pro UPDATE: revogar a
 -- tabela inteira e devolver só as colunas que devem ficar visíveis.
-revoke select on chegoja.profiles from anon, authenticated;
+revoke select on movebrasil.profiles from anon, authenticated;
 
 grant select (
     id, username, phone, role, status, is_approved, subscription_expires_at,
@@ -124,9 +124,9 @@ grant select (
     lat, lng, wallet_coins, financial_balance, pix_key, whatsapp, cpf,
     address_street, address_number, address_neighborhood, address_city, address_zip,
     email, is_pip_active, unread_count, created_at, updated_at
-) on chegoja.profiles to anon, authenticated;
+) on movebrasil.profiles to anon, authenticated;
 
--- `password` fora da lista de propósito: só chegoja.verify_login() (SECURITY
+-- `password` fora da lista de propósito: só movebrasil.verify_login() (SECURITY
 -- DEFINER) consegue ler essa coluna agora.
 
 

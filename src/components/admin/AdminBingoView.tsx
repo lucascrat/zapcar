@@ -167,7 +167,7 @@ export const AdminBingoView: React.FC = () => {
                                 <textarea
                                     className="w-full bg-bg-tertiary border border-white/5 rounded-xl p-3 text-sm focus:border-primary/50 focus:ring-2 focus:ring-primary/20 outline-none transition-all min-h-[100px] resize-none"
                                     style={{ color: '#000000' }}
-                                    placeholder="Ex: 1 Ano de Assinatura Grátis + Kit ChegoJá"
+                                    placeholder="Ex: 1 Ano de Assinatura Grátis + Kit MoveBrasil"
                                     value={settings.prize_description}
                                     onChange={e => setSettings({ ...settings, prize_description: e.target.value })}
                                 />

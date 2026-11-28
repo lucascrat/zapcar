@@ -52,23 +52,23 @@ export const DriverRideCall: React.FC<DriverRideCallProps> = ({ ride, onAccept, 
     return (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-[#0a0f12]/90 backdrop-blur-xl animate-fade-in touch-none">
             {/* Ambient Background Glow */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-[#00a884]/20 rounded-full blur-[100px] pointer-events-none"></div>
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-[#009C3B]/20 rounded-full blur-[100px] pointer-events-none"></div>
 
             <div className="w-full max-w-[360px] bg-[#1a2329]/80 backdrop-blur-2xl border border-white/5 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)] rounded-[32px] overflow-hidden animate-slide-up relative">
 
                 {/* Header Pattern / Accent */}
-                <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-[#00a884]/20 to-transparent pointer-events-none"></div>
+                <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-[#009C3B]/20 to-transparent pointer-events-none"></div>
 
                 <div className="p-6 text-center relative z-10">
 
                     {/* Animated Timer & Icon */}
                     <div className="relative w-28 h-28 mx-auto mb-6 mt-2">
-                        <div className="absolute inset-0 bg-[#00a884] rounded-full animate-ping opacity-20"></div>
+                        <div className="absolute inset-0 bg-[#009C3B] rounded-full animate-ping opacity-20"></div>
                         <div className="absolute inset-3 bg-gradient-to-br from-[#202c33] to-[#111b21] rounded-full flex items-center justify-center shadow-inner border border-white/5">
                             {categoryMeta.icon_url ? (
-                                <img src={categoryMeta.icon_url} alt={categoryMeta.name} className="w-12 h-12 object-contain drop-shadow-[0_0_10px_rgba(0,168,132,0.5)]" />
+                                <img src={categoryMeta.icon_url} alt={categoryMeta.name} className="w-12 h-12 object-contain drop-shadow-[0_0_10px_rgba(0, 156, 59,0.5)]" />
                             ) : (
-                                <span className="material-icons text-5xl text-[#00a884] drop-shadow-[0_0_10px_rgba(0,168,132,0.5)]">
+                                <span className="material-icons text-5xl text-[#009C3B] drop-shadow-[0_0_10px_rgba(0, 156, 59,0.5)]">
                                     {ride.vehicle_type === 'motorcycle' ? 'two_wheeler' : 'directions_car'}
                                 </span>
                             )}
@@ -76,7 +76,7 @@ export const DriverRideCall: React.FC<DriverRideCallProps> = ({ ride, onAccept, 
                         <svg className="absolute inset-0 w-full h-full -rotate-90 drop-shadow-lg">
                             <defs>
                                 <linearGradient id="timerGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                                    <stop offset="0%" stopColor="#00a884" />
+                                    <stop offset="0%" stopColor="#009C3B" />
                                     <stop offset="100%" stopColor="#128c7e" />
                                 </linearGradient>
                             </defs>
@@ -99,7 +99,7 @@ export const DriverRideCall: React.FC<DriverRideCallProps> = ({ ride, onAccept, 
                         </svg>
 
                         {/* Countdown Number in center top */}
-                        <div className="absolute -top-1 -right-1 w-8 h-8 bg-[#00a884] text-white text-xs font-black rounded-full flex items-center justify-center shadow-lg border-2 border-[#1a2329]">
+                        <div className="absolute -top-1 -right-1 w-8 h-8 bg-[#009C3B] text-white text-xs font-black rounded-full flex items-center justify-center shadow-lg border-2 border-[#1a2329]">
                             {timeLeft}s
                         </div>
                     </div>
@@ -112,7 +112,7 @@ export const DriverRideCall: React.FC<DriverRideCallProps> = ({ ride, onAccept, 
                                 <span className="text-[11px] font-black uppercase tracking-widest">Entrega de Pacote</span>
                             </div>
                         )}
-                        <h2 className="text-[10px] font-black text-[#00a884] mb-1 uppercase tracking-[0.2em]">
+                        <h2 className="text-[10px] font-black text-[#009C3B] mb-1 uppercase tracking-[0.2em]">
                             {ride.is_delivery ? 'Solicitação de Entrega' : 'Solicitação de Viagem'}
                         </h2>
                         <div className="flex justify-center items-center gap-2">
@@ -156,7 +156,7 @@ export const DriverRideCall: React.FC<DriverRideCallProps> = ({ ride, onAccept, 
                         </button>
                         <button
                             onClick={onAccept}
-                            className="flex-[2] min-h-[56px] relative overflow-hidden bg-gradient-to-r from-[#00a884] to-[#008f6f] hover:from-[#00bfa5] hover:to-[#00a884] text-white font-black rounded-[20px] transition-all active:scale-95 shadow-[0_8px_25px_-5px_rgba(0,168,132,0.5)] text-sm uppercase tracking-wider flex items-center justify-center"
+                            className="flex-[2] min-h-[56px] relative overflow-hidden bg-gradient-to-r from-[#009C3B] to-[#008f6f] hover:from-[#00bfa5] hover:to-[#009C3B] text-white font-black rounded-[20px] transition-all active:scale-95 shadow-[0_8px_25px_-5px_rgba(0, 156, 59,0.5)] text-sm uppercase tracking-wider flex items-center justify-center"
                         >
                             <span className="relative z-10 flex items-center gap-2">
                                 <span className="material-icons text-xl">check_circle</span>

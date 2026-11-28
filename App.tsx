@@ -93,7 +93,7 @@ export default function App() {
   const [incomingRide, setIncomingRide] = useState<Ride | null>(null);
   const [activeRide, setActiveRide] = useState<Ride | null>(null);
   const [isRideMapMinimized, setIsRideMapMinimized] = useState(false); // Controla se a tela de mapa está minimizada
-  const [bannerText, setBannerText] = useState('ENTRE E CONCORRA A PRÊMIOS TODA SEMANA! - PRÊMIOS CHEGOJÁ');
+  const [bannerText, setBannerText] = useState('ENTRE E CONCORRA A PRÊMIOS TODA SEMANA! - PRÊMIOS MOVEBRASIL');
   const [appSettings, setAppSettingsState] = useState<AppSettings | null>(null);
 
   // REFS para evitar stale closures em subcrições de tempo real
@@ -221,7 +221,7 @@ export default function App() {
     // Sincronização em tempo real das configurações (Taxas, Banners, etc)
     const settingsSub = supabase
       .channel('global_settings_sync')
-      .on('postgres_changes', { event: '*', schema: 'chegoja', table: 'app_settings' }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'movebrasil', table: 'app_settings' }, (payload) => {
         console.log('[Realtime] App Settings atualizado globalmente:', payload.new);
         setAppSettingsState(payload.new as AppSettings);
       })
@@ -683,7 +683,7 @@ export default function App() {
   // 1. PERSISTÊNCIA DE DADOS (LOCAL STORAGE)
   // 1. PERSISTÊNCIA DE DATOS (LOCAL STORAGE)
   useEffect(() => {
-    const savedUser = localStorage.getItem('chegoja_user');
+    const savedUser = localStorage.getItem('movebrasil_user');
     if (savedUser) {
       try {
         const user = JSON.parse(savedUser);
@@ -695,14 +695,14 @@ export default function App() {
         fetchUserProfile(user.id).then(dbProfile => {
           if (!dbProfile) {
             console.warn("Sessão antiga detectada ou perfil inexistente. Limpando localStorage.");
-            localStorage.removeItem('chegoja_user');
+            localStorage.removeItem('movebrasil_user');
             setCurrentUser(null);
             return;
           }
 
           // Se existir, atualiza os dados em memória com os do banco (moedas, status, etc)
           setCurrentUser(dbProfile);
-          localStorage.setItem('chegoja_user', JSON.stringify(dbProfile));
+          localStorage.setItem('movebrasil_user', JSON.stringify(dbProfile));
 
           // Se for motorista, tenta reativar o Wake Lock e permissões
           if (dbProfile.role === UserRole.DRIVER) {
@@ -717,7 +717,7 @@ export default function App() {
 
       } catch (e) {
         console.error("Erro ao restaurar sessão:", e);
-        localStorage.removeItem('chegoja_user');
+        localStorage.removeItem('movebrasil_user');
       }
     }
   }, []);
@@ -738,7 +738,7 @@ export default function App() {
           const updatedUser = await fetchUserProfile(currentUser.id);
           if (updatedUser) {
             setCurrentUser(updatedUser);
-            localStorage.setItem('chegoja_user', JSON.stringify(updatedUser));
+            localStorage.setItem('movebrasil_user', JSON.stringify(updatedUser));
           }
         } else {
           alert("Houve um problema ao ativar seu plano. Entre em contato com o suporte.");
@@ -849,7 +849,7 @@ export default function App() {
         const updated = await fetchUserProfile(currentUser.id);
         if (updated) {
           setCurrentUser(updated);
-          localStorage.setItem('chegoja_user', JSON.stringify(updated));
+          localStorage.setItem('movebrasil_user', JSON.stringify(updated));
         }
       }
       loadContacts();
@@ -1016,7 +1016,7 @@ export default function App() {
         'postgres_changes',
         {
           event: 'UPDATE',
-          schema: 'chegoja',
+          schema: 'movebrasil',
           table: 'profiles',
           filter: `id=eq.${currentUser.id}`
         },
@@ -1037,7 +1037,7 @@ export default function App() {
 
             if (hasChanged) {
               const newUser = { ...prev, ...updated };
-              localStorage.setItem('chegoja_user', JSON.stringify(newUser));
+              localStorage.setItem('movebrasil_user', JSON.stringify(newUser));
               return newUser;
             }
             return prev;
@@ -1072,7 +1072,7 @@ export default function App() {
           if (me && me.is_approved) {
             console.log("Motorista aprovado! Atualizando tela...");
             setCurrentUser(me);
-            localStorage.setItem('chegoja_user', JSON.stringify(me));
+            localStorage.setItem('movebrasil_user', JSON.stringify(me));
             window.location.reload();
           }
         }
@@ -1157,7 +1157,7 @@ export default function App() {
       if (newUrl) {
         const updated = { ...currentUser, avatar_url: newUrl };
         setCurrentUser(updated);
-        localStorage.setItem('chegoja_user', JSON.stringify(updated));
+        localStorage.setItem('movebrasil_user', JSON.stringify(updated));
         alert("Foto de perfil atualizada com sucesso!");
       } else {
         alert("Erro ao atualizar foto. Tente novamente.");
@@ -1209,7 +1209,7 @@ export default function App() {
   };
 
   const handleLoginSuccess = async (user: UserProfile) => {
-    localStorage.setItem('chegoja_user', JSON.stringify(user));
+    localStorage.setItem('movebrasil_user', JSON.stringify(user));
     setCurrentUser(user);
 
     if (user.role === UserRole.DRIVER) {
@@ -1231,7 +1231,7 @@ export default function App() {
 
   const handleLogout = () => {
     supabase.auth.signOut().catch(console.warn);
-    localStorage.removeItem('chegoja_user');
+    localStorage.removeItem('movebrasil_user');
     setCurrentUser(null);
     setContactList([]);
     setMessages([]);
@@ -1270,7 +1270,7 @@ export default function App() {
 
     const updatedUser = { ...currentUser, status: newStatus };
     setCurrentUser(updatedUser);
-    localStorage.setItem('chegoja_user', JSON.stringify(updatedUser));
+    localStorage.setItem('movebrasil_user', JSON.stringify(updatedUser));
 
     await updateDriverStatus(currentUser.id, newStatus);
   };
@@ -1529,7 +1529,7 @@ export default function App() {
             onClose={() => setShowDriverProfile(false)}
             onUpdate={(updated) => {
               setCurrentUser(updated);
-              localStorage.setItem('chegoja_user', JSON.stringify(updated));
+              localStorage.setItem('movebrasil_user', JSON.stringify(updated));
             }}
           />
         )}
@@ -1548,7 +1548,7 @@ export default function App() {
             setActiveRide={setActiveRide}
             onUpdateUser={(updated) => {
               setCurrentUser(updated);
-              localStorage.setItem('chegoja_user', JSON.stringify(updated));
+              localStorage.setItem('movebrasil_user', JSON.stringify(updated));
             }}
             onLogout={handleLogout}
           />
@@ -1562,7 +1562,7 @@ export default function App() {
             onLogout={handleLogout}
             onUpdateUser={(updated) => {
               setCurrentUser(updated);
-              localStorage.setItem('chegoja_user', JSON.stringify(updated));
+              localStorage.setItem('movebrasil_user', JSON.stringify(updated));
             }}
           />
         ) : (
@@ -1832,7 +1832,7 @@ export default function App() {
               onClose={() => setShowWallet(false)}
               onUpdateUser={(updated) => {
                 setCurrentUser(updated);
-                localStorage.setItem('chegoja_user', JSON.stringify(updated));
+                localStorage.setItem('movebrasil_user', JSON.stringify(updated));
               }}
               initialTab="wallet"
             />
@@ -1843,7 +1843,7 @@ export default function App() {
               onOpenStore={() => { setShowWallet(false); setShowStore(true); }}
               onUpdateUser={(updated) => {
                 setCurrentUser(updated);
-                localStorage.setItem('chegoja_user', JSON.stringify(updated));
+                localStorage.setItem('movebrasil_user', JSON.stringify(updated));
               }}
             />
           )}
@@ -1859,7 +1859,7 @@ export default function App() {
               onClose={() => setShowStore(false)}
               onUpdateUser={(updated) => {
                 setCurrentUser(updated);
-                localStorage.setItem('chegoja_user', JSON.stringify(updated));
+                localStorage.setItem('movebrasil_user', JSON.stringify(updated));
               }}
             />
           ) : (
@@ -1868,7 +1868,7 @@ export default function App() {
               onClose={() => setShowStore(false)}
               onUpdateUser={(updated) => {
                 setCurrentUser(updated);
-                localStorage.setItem('chegoja_user', JSON.stringify(updated));
+                localStorage.setItem('movebrasil_user', JSON.stringify(updated));
               }}
             />
           )}

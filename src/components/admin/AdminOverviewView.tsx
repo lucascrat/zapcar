@@ -69,10 +69,10 @@ export const AdminOverviewView: React.FC = () => {
                 label: 'Faturamento (R$)',
                 data: revenueData.map(d => d.amount),
                 fill: true,
-                borderColor: '#00a884',
-                backgroundColor: 'rgba(0, 168, 132, 0.1)',
+                borderColor: '#009C3B',
+                backgroundColor: 'rgba(0, 156, 59, 0.1)',
                 tension: 0.4,
-                pointBackgroundColor: '#00a884',
+                pointBackgroundColor: '#009C3B',
                 pointBorderColor: '#fff',
                 pointHoverRadius: 6,
                 pointRadius: 4,
@@ -156,7 +156,7 @@ export const AdminOverviewView: React.FC = () => {
                     <p className="admin-stat-value">{metrics?.todayRides || 0}</p>
                 </div>
 
-                <div className="admin-stat-card" style={{ '--stat-color': 'rgba(0, 168, 132, 0.15)', '--stat-color-solid': '#00a884' } as any}>
+                <div className="admin-stat-card" style={{ '--stat-color': 'rgba(0, 156, 59, 0.15)', '--stat-color-solid': '#009C3B' } as any}>
                     <div className="admin-stat-icon">
                         <span className="material-icons">attach_money</span>
                     </div>

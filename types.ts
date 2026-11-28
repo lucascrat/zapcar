@@ -31,7 +31,7 @@ export interface UserProfile {
   vehicle_model?: string;
   vehicle_plate?: string;
   vehicle_color?: string;
-  vehicle_type?: string; // Slug da categoria de veículo (chegoja.vehicle_categories.slug) - era 'car'|'motorcycle' fixo, agora dinâmico (ver VehicleCategory)
+  vehicle_type?: string; // Slug da categoria de veículo (movebrasil.vehicle_categories.slug) - era 'car'|'motorcycle' fixo, agora dinâmico (ver VehicleCategory)
   lat?: number;
   lng?: number;
   location_updated_at?: string; // Última vez que o GPS foi atualizado (motorista "online de verdade")
@@ -220,7 +220,7 @@ export interface Coupon {
   id: string;
   image_url: string;
   discount_value: number;
-  vehicle_type: string | 'all'; // slug de chegoja.vehicle_categories, ou 'all'
+  vehicle_type: string | 'all'; // slug de movebrasil.vehicle_categories, ou 'all'
   total_quantity: number;
   used_quantity: number;
   is_active: boolean;
@@ -244,7 +244,7 @@ export interface Ride {
   driver_id?: string;
   status: 'searching' | 'accepted' | 'en_route' | 'arrived' | 'started' | 'waiting_payment' | 'finished' | 'cancelled';
   payment_status?: 'pending' | 'completed';
-  vehicle_type: string; // slug de chegoja.vehicle_categories
+  vehicle_type: string; // slug de movebrasil.vehicle_categories
   origin_lat: number;
   origin_lng: number;
   origin_address?: string;
@@ -289,7 +289,7 @@ export interface Ride {
 // Tipo para as abas do Painel Admin
 export type AdminTab = 'overview' | 'clients' | 'details' | 'map' | 'history' | 'settings' | 'chat' | 'bingo' | 'approvals' | 'notifications' | 'plans' | 'banners' | 'coupons' | 'central' | 'wallets' | 'store' | 'drivers' | 'rides' | 'taximeter' | 'bot' | 'rewards' | 'support' | 'performance' | 'categories';
 
-// Categoria de veículo cadastrável pelo admin (chegoja.vehicle_categories) -
+// Categoria de veículo cadastrável pelo admin (movebrasil.vehicle_categories) -
 // substitui o antigo par fixo car/motorcycle. Cada faixa de horário (padrão/
 // noite/madrugada) tem tarifa mínima e preço/minuto SEPARADOS de propósito -
 // ver services/pricing.ts pro motivo (bug histórico onde esses dois

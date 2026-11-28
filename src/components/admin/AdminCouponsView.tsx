@@ -207,16 +207,16 @@ export const AdminCouponsView: React.FC = () => {
                                                         style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover' }}
                                                     />
                                                 ) : (
-                                                    <span className="material-icons" style={{ color: '#00a884', fontSize: 28 }}>confirmation_number</span>
+                                                    <span className="material-icons" style={{ color: '#009C3B', fontSize: 28 }}>confirmation_number</span>
                                                 )}
                                             </td>
                                             <td>
-                                                <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '14px', color: '#00a884' }}>
+                                                <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '14px', color: '#009C3B' }}>
                                                     {(coupon as any).code || '—'}
                                                 </span>
                                             </td>
                                             <td>
-                                                <span style={{ fontWeight: 700, fontSize: '16px', color: '#00a884' }}>
+                                                <span style={{ fontWeight: 700, fontSize: '16px', color: '#009C3B' }}>
                                                     R$ {coupon.discount_value.toFixed(2)}
                                                 </span>
                                             </td>

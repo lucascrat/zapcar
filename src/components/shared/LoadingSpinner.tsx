@@ -33,7 +33,7 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
         width: pixelSize,
         height: pixelSize,
         border: `${Math.max(2, pixelSize / 10)}px solid rgba(255, 255, 255, 0.1)`,
-        borderTopColor: '#00a884',
+        borderTopColor: '#009C3B',
         borderRadius: '50%',
         animation: 'spin 0.8s linear infinite',
     };

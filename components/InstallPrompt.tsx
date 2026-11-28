@@ -111,7 +111,7 @@ export const InstallPrompt: React.FC = () => {
 
           <h3 className="text-xl font-bold text-gray-900 mb-2">Instalar Aplicativo</h3>
           <p className="text-gray-500 text-sm mb-6 px-4 leading-relaxed">
-            Para a melhor experiência com notificações e localização precisa, instale o <b>ChegoJá</b> na sua tela inicial.
+            Para a melhor experiência com notificações e localização precisa, instale o <b>MoveBrasil</b> na sua tela inicial.
           </p>
 
           {isIOS ? (

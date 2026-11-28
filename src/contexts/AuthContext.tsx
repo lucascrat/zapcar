@@ -56,7 +56,7 @@ const defaultState: AuthState = {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 // Storage Keys
-const STORAGE_KEY = 'chegoja_user';
+const STORAGE_KEY = 'movebrasil_user';
 
 // Provider Component
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {

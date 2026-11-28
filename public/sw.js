@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'chegoja-v5-production';
+const CACHE_NAME = 'movebrasil-v5-production';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',

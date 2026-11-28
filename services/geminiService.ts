@@ -82,7 +82,7 @@ export const generateHumanizedResponse = async (context: string): Promise<string
   try {
     const ai = getAiClient();
     const prompt = `
-            Você é a atendente virtual da ChegoJá. Aja como uma pessoa muito simpática, solícita e humana.
+            Você é a atendente virtual da MoveBrasil. Aja como uma pessoa muito simpática, solícita e humana.
             Baseado neste contexto: "${context}"
             
             Gere uma resposta curta (máximo 2 frases) para o cliente no WhatsApp.
@@ -112,7 +112,7 @@ export const parseRideRequest = async (message: string, currentContext?: any): P
   try {
     const ai = getAiClient();
     const prompt = `
-      Você é a atendente virtual do app "ChegoJá". Analise a mensagem do cliente.
+      Você é a atendente virtual do app "MoveBrasil". Analise a mensagem do cliente.
       
       Aqui está o histórico e o estado atual da conversa:
       ${JSON.stringify(currentContext || {})}

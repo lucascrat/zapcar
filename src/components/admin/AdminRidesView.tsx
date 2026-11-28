@@ -13,7 +13,7 @@ const statusColors: Record<string, string> = {
     accepted: 'rgba(59, 130, 246, 0.15)',
     en_route: 'rgba(59, 130, 246, 0.15)',
     arrived: 'rgba(139, 92, 246, 0.15)',
-    started: 'rgba(0, 168, 132, 0.15)',
+    started: 'rgba(0, 156, 59, 0.15)',
     finished: 'rgba(16, 185, 129, 0.15)',
     cancelled: 'rgba(239, 68, 68, 0.15)',
 };
@@ -40,7 +40,7 @@ export const AdminRidesView: React.FC = () => {
     useEffect(() => {
         loadData();
         const sub = supabase.channel('admin_rides_monitor')
-            .on('postgres_changes', { event: '*', schema: 'chegoja', table: 'rides' }, () => {
+            .on('postgres_changes', { event: '*', schema: 'movebrasil', table: 'rides' }, () => {
                 loadData();
             }).subscribe();
 
@@ -255,7 +255,7 @@ export const AdminRidesView: React.FC = () => {
                                         <div className="flex items-center gap-2">
                                             {ride.driver ? (
                                                 <>
-                                                    <div className="admin-avatar-xs" style={{ background: '#00a884' }}>
+                                                    <div className="admin-avatar-xs" style={{ background: '#009C3B' }}>
                                                         {ride.driver.username?.charAt(0) || 'M'}
                                                     </div>
                                                     <div className="flex flex-col">
@@ -305,7 +305,7 @@ export const AdminRidesView: React.FC = () => {
                                                                 <div key={driverId} className={`flex items-center gap-2 p-1.5 rounded-lg ${isAccepted ? 'bg-green-500/10' : ''}`}>
                                                                     <span className="text-[9px] text-gray-500 w-3">{idx + 1}.</span>
                                                                     <div className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold text-white"
-                                                                        style={{ background: isAccepted ? '#00a884' : '#374151' }}>
+                                                                        style={{ background: isAccepted ? '#009C3B' : '#374151' }}>
                                                                         {profile?.username?.charAt(0)?.toUpperCase() || '?'}
                                                                     </div>
                                                                     <span className="text-[10px] text-white truncate flex-1">
@@ -369,7 +369,7 @@ export const AdminRidesView: React.FC = () => {
                                         <td>
                                             {ride.driver ? (
                                                 <div className="flex items-center gap-2">
-                                                    <div className="admin-avatar-xs" style={{ background: '#00a884' }}>
+                                                    <div className="admin-avatar-xs" style={{ background: '#009C3B' }}>
                                                         {ride.driver.username?.charAt(0) || 'M'}
                                                     </div>
                                                     <div className="flex flex-col">
@@ -418,7 +418,7 @@ export const AdminRidesView: React.FC = () => {
                                                                         <div key={driverId} className={`flex items-center gap-2 p-1.5 rounded-lg ${isAccepted ? 'bg-green-500/10 border border-green-500/20' : 'bg-white/5'}`}>
                                                                             <div className="text-[10px] text-gray-500 w-4 text-center font-bold">{idx + 1}</div>
                                                                             <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0"
-                                                                                style={{ background: isAccepted ? '#00a884' : '#374151' }}>
+                                                                                style={{ background: isAccepted ? '#009C3B' : '#374151' }}>
                                                                                 {profile?.username?.charAt(0)?.toUpperCase() || '?'}
                                                                             </div>
                                                                             <div className="flex flex-col min-w-0">

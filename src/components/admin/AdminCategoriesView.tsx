@@ -264,7 +264,7 @@ export const AdminCategoriesView: React.FC = () => {
                                                         style={{ width: 36, height: 36, borderRadius: 8, objectFit: 'contain', background: 'rgba(255,255,255,0.05)' }}
                                                     />
                                                 ) : (
-                                                    <span className="material-icons" style={{ color: '#00a884', fontSize: 28 }}>directions_car</span>
+                                                    <span className="material-icons" style={{ color: '#009C3B', fontSize: 28 }}>directions_car</span>
                                                 )}
                                             </td>
                                             <td>

@@ -516,7 +516,7 @@ export const createRidePixPayment = async (
         const finalAmount = ride.final_price || ride.estimated_price || 0;
         const rideProduct: StoreProduct = {
             id: ride.id, // Use ride ID as product ID
-            name: `Corrida ChegoJá`,
+            name: `Corrida MoveBrasil`,
             description: `Pagamento da corrida ${ride.id}`,
             price_brl: finalAmount,
             price_coins: 0,
@@ -639,7 +639,7 @@ export const createRideCardPayment = async (
         const finalAmount = ride.final_price || ride.estimated_price || 0;
         const rideProduct: StoreProduct = {
             id: ride.id,
-            name: `Corrida ChegoJá`,
+            name: `Corrida MoveBrasil`,
             description: `Pagamento da corrida ${ride.id}`,
             price_brl: finalAmount,
             price_coins: 0,

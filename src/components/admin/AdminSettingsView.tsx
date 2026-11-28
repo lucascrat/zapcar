@@ -5,7 +5,7 @@
  * em "Categorias de Veículo" (AdminCategoriesView) - cada categoria tem sua
  * própria tabela de preço, incluindo Carro/Moto e qualquer categoria nova
  * (Biz, Entregas, ...). Evita editar o mesmo preço em dois lugares. Os
- * campos car_ e moto_ (prefixo) continuam existindo em chegoja.app_settings como
+ * campos car_ e moto_ (prefixo) continuam existindo em movebrasil.app_settings como
  * legado (fonte do seed da tabela nova) mas não são mais editados por aqui.
  */
 
@@ -148,7 +148,7 @@ export const AdminSettingsView: React.FC = () => {
                             <input
                                 type="text"
                                 className="admin-form-input"
-                                placeholder="Ex: Bem-vindo ao ChegoJá!"
+                                placeholder="Ex: Bem-vindo ao MoveBrasil!"
                                 value={settings.marquee_text || ''}
                                 onChange={(e) => setSettings({ ...settings, marquee_text: e.target.value })}
                             />

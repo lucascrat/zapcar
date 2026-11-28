@@ -9,14 +9,14 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   ChegoJá - Main Styles
+   MoveBrasil - Main Styles
    Import new design system while maintaining backward compatibility
    ========================================================================== */
 
 /* Global responsiveness overrides */
 
 :root {
-  --whatsapp-green: #00a884;
+  --whatsapp-green: #009C3B;
   --whatsapp-dark: #111b21;
   --whatsapp-panel: #202c33;
 }

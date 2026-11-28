@@ -274,7 +274,7 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
     // em vez de depender só da identidade instável de updateMapMarkers.
     const [mapReadyTick, setMapReadyTick] = useState(0);
 
-    const CAR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" height="36" viewBox="0 0 24 24" width="36"><path d="M0 0h24v24H0z" fill="none"/><path fill="#25D366" stroke="#111b21" stroke-width="0.5" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>';
+    const CAR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" height="36" viewBox="0 0 24 24" width="36"><path d="M0 0h24v24H0z" fill="none"/><path fill="#22B85A" stroke="#111b21" stroke-width="0.5" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>';
     const MOTO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" height="36" viewBox="0 0 24 24" width="36"><path d="M0 0h24v24H0z" fill="none"/><path fill="#FFA500" stroke="#111b21" stroke-width="0.5" d="M19 7c0-1.1-.9-2-2-2h-3l-1.4-1.4C12.2 3.2 11.7 3 11.2 3H8C6.9 3 6 3.9 6 5v2H4c-1.1 0-2 .9-2 2v4h2c0 1.66 1.34 3 3 3s3-1.34 3-3h4c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-4l-3-3zM7 14c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm10 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/></svg>';
 
     const onlineDriversWithLocation = drivers.filter(
@@ -307,8 +307,8 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                 <div style="background:#1a2332;color:#fff;padding:12px 16px;border-radius:10px;font-family:system-ui;min-width:180px;">
                     <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
                         ${driver.avatar_url
-                    ? `<img src="${driver.avatar_url}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid #00a884;" />`
-                    : `<div style="width:36px;height:36px;border-radius:50%;background:#00a884;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;">${driver.username?.charAt(0).toUpperCase()}</div>`
+                    ? `<img src="${driver.avatar_url}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid #009C3B;" />`
+                    : `<div style="width:36px;height:36px;border-radius:50%;background:#009C3B;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;">${driver.username?.charAt(0).toUpperCase()}</div>`
                 }
                         <div>
                             <div style="font-weight:700;font-size:14px;">${driver.username}</div>
@@ -316,10 +316,10 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                         </div>
                     </div>
                     <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:#8696a0;">
-                        <span style="color:${isMoto ? '#FFA500' : '#25D366'};font-weight:600;">
+                        <span style="color:${isMoto ? '#FFA500' : '#22B85A'};font-weight:600;">
                             ${isMoto ? '🏍️' : '🚗'} ${driver.vehicle_model || (isMoto ? 'Moto' : 'Carro')}
                         </span>
-                        <span style="background:#111b21;padding:2px 8px;border-radius:4px;font-family:monospace;font-weight:700;color:#00a884;">
+                        <span style="background:#111b21;padding:2px 8px;border-radius:4px;font-family:monospace;font-weight:700;color:#009C3B;">
                             ${driver.vehicle_plate || '---'}
                         </span>
                     </div>
@@ -391,12 +391,12 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                     <Card>
                         <div className="admin-card-header" style={{ cursor: 'pointer' }} onClick={() => setShowMap(!showMap)}>
                             <h3 className="admin-card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <span className="material-icons" style={{ color: '#00a884' }}>map</span>
+                                <span className="material-icons" style={{ color: '#009C3B' }}>map</span>
                                 Motoristas Online no Mapa ({onlineDriversWithLocation.length})
                             </h3>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#8696a0' }}>
-                                    <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#25D366', display: 'inline-block' }} />
+                                    <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#22B85A', display: 'inline-block' }} />
                                     Carros
                                     <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#FFA500', display: 'inline-block', marginLeft: 8 }} />
                                     Motos

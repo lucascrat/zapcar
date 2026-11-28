@@ -54,7 +54,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({ currentUser, onClose
         }
         const settingsSub = supabase
             .channel('wallet_settings_sync')
-            .on('postgres_changes', { event: '*', schema: 'chegoja', table: 'app_settings' }, (payload) => {
+            .on('postgres_changes', { event: '*', schema: 'movebrasil', table: 'app_settings' }, (payload) => {
                 setSettings(payload.new as AppSettings);
             })
             .subscribe();
@@ -228,7 +228,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({ currentUser, onClose
                             // Atualiza estado global se existir função
                             if (onUpdateUser) onUpdateUser(updatedUser as UserProfile);
                             // Salva no localStorage para próxima abertura
-                            try { localStorage.setItem('chegoja_user', JSON.stringify(updatedUser)); } catch {}
+                            try { localStorage.setItem('movebrasil_user', JSON.stringify(updatedUser)); } catch {}
                         }
 
                         // 3. Sincronização com Servidor (Background)
@@ -284,7 +284,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({ currentUser, onClose
 
             <div className="flex-1 overflow-y-auto p-5 space-y-6 custom-scrollbar">
                 {/* Balance Card */}
-                <div className="bg-gradient-to-br from-[#00a884] to-[#017561] rounded-[32px] p-8 shadow-2xl relative overflow-hidden group">
+                <div className="bg-gradient-to-br from-[#009C3B] to-[#017561] rounded-[32px] p-8 shadow-2xl relative overflow-hidden group">
                     {/* Decorative elements */}
                     <div className="absolute -top-10 -right-10 w-40 h-40 bg-white/10 rounded-full blur-3xl group-hover:bg-white/20 transition-all duration-700"></div>
                     <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-black/10 rounded-full blur-3xl"></div>

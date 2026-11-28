@@ -15,7 +15,7 @@
 -- =================================================================================
 
 -- Dígito verificador de CPF, pra não confundir CPF com celular.
-create or replace function chegoja.is_valid_cpf(p text)
+create or replace function movebrasil.is_valid_cpf(p text)
 returns boolean language plpgsql immutable as $fn$
 declare d text; s int; r int; i int;
 begin
@@ -33,7 +33,7 @@ end;
 $fn$;
 
 -- Reconhece "isto é um celular brasileiro cru, sem o +55".
-create or replace function chegoja.is_bare_br_mobile(p text)
+create or replace function movebrasil.is_bare_br_mobile(p text)
 returns boolean language sql immutable as $fn$
   select p is not null
      and regexp_replace(p, '\D', '', 'g') ~ '^[1-9][0-9]9[0-9]{8}$'
@@ -43,28 +43,28 @@ returns boolean language sql immutable as $fn$
            51,53,54,55,61,62,63,64,65,66,67,68,69,
            71,73,74,75,77,79,81,82,83,84,85,86,87,88,89,
            91,92,93,94,95,96,97,98,99)
-     and not chegoja.is_valid_cpf(p);
+     and not movebrasil.is_valid_cpf(p);
 $fn$;
 
 -- ── Confira ANTES o que vai mudar ───────────────────────────────────────────
 select id, username, pix_key as antes,
        '+55' || regexp_replace(pix_key, '\D', '', 'g') as depois
-  from chegoja.profiles
- where chegoja.is_bare_br_mobile(pix_key);
+  from movebrasil.profiles
+ where movebrasil.is_bare_br_mobile(pix_key);
 
 -- ── Aplica ──────────────────────────────────────────────────────────────────
-update chegoja.profiles
+update movebrasil.profiles
    set pix_key = '+55' || regexp_replace(pix_key, '\D', '', 'g')
- where chegoja.is_bare_br_mobile(pix_key);
+ where movebrasil.is_bare_br_mobile(pix_key);
 
 -- Saques ainda na fila levam a chave copiada no momento do pedido - corrige
 -- também, senão o botão "Pagar via PIX agora" usaria a chave velha.
-update chegoja.payment_requests
+update movebrasil.payment_requests
    set pix_key = '+55' || regexp_replace(pix_key, '\D', '', 'g')
  where status = 'pending'
-   and chegoja.is_bare_br_mobile(pix_key);
+   and movebrasil.is_bare_br_mobile(pix_key);
 
 -- ── Verificação ─────────────────────────────────────────────────────────────
 -- Deve voltar 0 linhas nas duas:
-select count(*) as perfis_pendentes    from chegoja.profiles         where chegoja.is_bare_br_mobile(pix_key);
-select count(*) as saques_pendentes    from chegoja.payment_requests where status = 'pending' and chegoja.is_bare_br_mobile(pix_key);
+select count(*) as perfis_pendentes    from movebrasil.profiles         where movebrasil.is_bare_br_mobile(pix_key);
+select count(*) as saques_pendentes    from movebrasil.payment_requests where status = 'pending' and movebrasil.is_bare_br_mobile(pix_key);

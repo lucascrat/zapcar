@@ -120,7 +120,7 @@ const AdminDashboardContent: React.FC<AdminDashboardDesktopProps> = ({
                 .channel('admin_realtime')
                 .on('postgres_changes', {
                     event: '*',
-                    schema: 'chegoja',
+                    schema: 'movebrasil',
                     table: 'profiles'
                 }, () => {
                     loadDrivers(true);
@@ -146,7 +146,7 @@ const AdminDashboardContent: React.FC<AdminDashboardDesktopProps> = ({
             .channel('admin_support_alert')
             .on('postgres_changes', {
                 event: 'INSERT',
-                schema: 'chegoja',
+                schema: 'movebrasil',
                 table: 'messages'
             }, (payload) => {
                 const msg = payload.new as { receiver_id?: string; sender_id?: string };

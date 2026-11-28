@@ -19,7 +19,7 @@ const buildMarkerElement = (vehicleType?: string) => {
     inner.style.transition = 'transform 0.2s ease-out';
     inner.innerHTML = `
         <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="11" fill="#00a884" stroke="#fff" stroke-width="2"/>
+            <circle cx="12" cy="12" r="11" fill="#009C3B" stroke="#fff" stroke-width="2"/>
             <text x="12" y="17" font-size="16" text-anchor="middle" fill="#fff">${vehicleType === 'motorcycle' ? '🏍️' : '🚗'}</text>
         </svg>
     `;

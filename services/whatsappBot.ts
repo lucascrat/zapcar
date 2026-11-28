@@ -8,7 +8,7 @@ import { Message, UserRole, DriverStatus } from '../types';
 
 // Constants
 const BOT_ID = '11111111-1111-1111-1111-111111111111'; // Fixed UUID for the Bot
-const BOT_NAME = 'ATENDENTE-CHEGOJA';
+const BOT_NAME = 'ATENDENTE-MOVEBRASIL';
 const BOT_AVATAR = '/logo.png'; // Public path to logo
 
 // Extended State Management with History
@@ -268,7 +268,7 @@ export const WhatsappBot = {
                                     await sendMessage({
                                         sender_id: BOT_ID,
                                         receiver_id: updatedRide.driver_id,
-                                        content: `🔔 *NOVA CORRIDA CHEGOJÁ*\n\n📍 *Origem:* ${updatedRide.origin_address}\n💰 *Valor:* R$ ${updatedRide.estimated_price?.toFixed(2)}\n\nDeseja aceitar?\nResponda *SIM* ou *NÃO*`,
+                                        content: `🔔 *NOVA CORRIDA MOVEBRASIL*\n\n📍 *Origem:* ${updatedRide.origin_address}\n💰 *Valor:* R$ ${updatedRide.estimated_price?.toFixed(2)}\n\nDeseja aceitar?\nResponda *SIM* ou *NÃO*`,
                                         media_type: 'text',
                                         created_at: new Date().toISOString(),
                                         is_read: false
@@ -319,7 +319,7 @@ export const WhatsappBot = {
 
             // Greeter
             if (!body.toLowerCase().includes('sim') && !body.toLowerCase().includes('nao')) {
-                const greeting = "Oii! Sou a atendente virtual da *ChegoJá*. 🚗\n\nPra onde você quer ir hoje?";
+                const greeting = "Oii! Sou a atendente virtual da *MoveBrasil*. 🚗\n\nPra onde você quer ir hoje?";
                 state.history.push({ role: 'model', content: greeting });
 
                 // Initial Human Reply (Voice + Text if first interaction)
@@ -528,7 +528,7 @@ export const WhatsappBot = {
         // Send Offer via Internal Chat
         console.log(`[Bot] 📤 Enviando oferta interna para ${driver.username} (${driver.id})...`);
 
-        const offerMsg = `🔔 *NOVA CORRIDA CHEGOJÁ*\n\n` +
+        const offerMsg = `🔔 *NOVA CORRIDA MOVEBRASIL*\n\n` +
             `📍 *Origem:* ${state.origin}\n` +
             `🏁 *Destino:* ${state.destination}\n` +
             `📏 *Distância:* ${state.distanceKm?.toFixed(1)} km\n` +

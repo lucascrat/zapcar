@@ -82,7 +82,7 @@ export const AdminStatsCards: React.FC<AdminStatsCardsProps> = ({
         gap: '4px',
         marginTop: '8px',
         fontSize: '12px',
-        color: isPositive ? '#00a884' : '#ef4444',
+        color: isPositive ? '#009C3B' : '#ef4444',
     });
 
     const glowStyle = (color: string): React.CSSProperties => ({
@@ -158,7 +158,7 @@ export const createDriverStats = (data: {
             title: 'Online Agora',
             value: data.onlineDrivers,
             icon: 'wifi',
-            color: '#00a884',
+            color: '#009C3B',
         },
         {
             id: 'pending',

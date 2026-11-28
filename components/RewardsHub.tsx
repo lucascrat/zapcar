@@ -177,7 +177,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                     const refreshed = await fetchUserProfile(currentUser.id);
                     if (refreshed) {
                         if (onUpdateUser) onUpdateUser(refreshed);
-                        try { localStorage.setItem('chegoja_user', JSON.stringify(refreshed)); } catch {}
+                        try { localStorage.setItem('movebrasil_user', JSON.stringify(refreshed)); } catch {}
                     } else if (onUpdateUser) {
                         onUpdateUser({ ...currentUser, wallet_coins: (currentUser.wallet_coins || 0) + 1 } as UserProfile);
                     }
@@ -550,7 +550,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                         <span className="material-icons">close</span>
                     </button>
                     <div>
-                        <h1 className="text-xl font-black tracking-tight uppercase italic text-yellow-500">Prêmios ChegoJá</h1>
+                        <h1 className="text-xl font-black tracking-tight uppercase italic text-yellow-500">Prêmios MoveBrasil</h1>
                         <p className="text-[9px] text-gray-500 font-bold uppercase tracking-[0.2em]">Onde sua fidelidade vale ouro</p>
                     </div>
                 </div>
@@ -613,7 +613,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                             </div>
                             <h2 className="text-2xl font-black text-white mb-2 uppercase italic tracking-tight">Vídeo Premiado</h2>
                             <p className="text-gray-500 text-sm mb-8 leading-relaxed max-w-[240px] mx-auto">
-                                Assista a vídeos de patrocinadores e ganhe 1 moeda ChegoJá instantaneamente por vídeo completo!
+                                Assista a vídeos de patrocinadores e ganhe 1 moeda MoveBrasil instantaneamente por vídeo completo!
                             </p>
                             <button
                                 onClick={handleWatchVideo}
@@ -731,7 +731,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                         <div className="w-full">
                             <div className="h-2"></div>
                         </div>
-                        <div className="bg-gradient-to-br from-[#00a884] to-[#017561] rounded-3xl p-6 shadow-xl relative overflow-hidden">
+                        <div className="bg-gradient-to-br from-[#009C3B] to-[#017561] rounded-3xl p-6 shadow-xl relative overflow-hidden">
                             <span className="material-icons absolute -bottom-4 -right-4 text-9xl transform -rotate-12 opacity-10">receipt_long</span>
                             <div className="relative z-10">
                                 <h4 className="text-[10px] font-black uppercase text-white/60 mb-1">Total acumulado</h4>
@@ -744,7 +744,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                                 <div className="mt-4">
                                     <button
                                         onClick={() => setShowWithdrawModal(true)}
-                                        className="bg-white text-[#00a884] px-4 py-2 rounded-full font-black text-[10px] uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-lg flex items-center gap-1.5"
+                                        className="bg-white text-[#009C3B] px-4 py-2 rounded-full font-black text-[10px] uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-lg flex items-center gap-1.5"
                                     >
                                         <span className="material-icons text-sm">pix</span>
                                         Sacar via PIX

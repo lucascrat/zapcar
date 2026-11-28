@@ -39,7 +39,7 @@ export const AdBanner: React.FC = () => {
 
         const subscription = supabase
             .channel('banners-changes')
-            .on('postgres_changes', { event: '*', schema: 'chegoja', table: 'banners' }, fetchBanners)
+            .on('postgres_changes', { event: '*', schema: 'movebrasil', table: 'banners' }, fetchBanners)
             .subscribe();
 
         return () => {

@@ -1,4 +1,4 @@
-package br.com.client.chegoja;
+package br.com.movebrasil.app;
 
 import android.app.AlertDialog;
 import android.app.KeyguardManager;
@@ -138,7 +138,7 @@ public class MainActivity extends BridgeActivity {
         boolean needsBattery = !isIgnoringBatteryOptimizations();
         boolean needsFullScreenIntent = needsFullScreenIntentPermission();
         boolean isXiaomiDevice = isXiaomi();
-        SharedPreferences prefs = getSharedPreferences("chegoja_prefs", Context.MODE_PRIVATE);
+        SharedPreferences prefs = getSharedPreferences("movebrasil_prefs", Context.MODE_PRIVATE);
         boolean autostartAsked = prefs.getBoolean("autostart_asked", false);
 
         // Bateria e tela cheia a gente sempre consegue checar de verdade (API do

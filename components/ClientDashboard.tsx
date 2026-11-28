@@ -257,7 +257,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
         // Subscriptions para Realtime
         const settingsSub = supabase
             .channel('app_settings_changes')
-            .on('postgres_changes', { event: '*', schema: 'chegoja', table: 'app_settings' }, (payload) => {
+            .on('postgres_changes', { event: '*', schema: 'movebrasil', table: 'app_settings' }, (payload) => {
                 console.log('[Realtime] App Settings atualizado:', payload.new);
                 setSettings(payload.new as AppSettings);
             })
@@ -265,7 +265,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
 
         const couponsSub = supabase
             .channel('coupons_changes')
-            .on('postgres_changes', { event: '*', schema: 'chegoja', table: 'coupons' }, () => {
+            .on('postgres_changes', { event: '*', schema: 'movebrasil', table: 'coupons' }, () => {
                 fetchAvailableCoupons().then(setCoupons);
             })
             .subscribe();
@@ -739,7 +739,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                         </div>
 
                         <div className="p-6 border-t border-white/5">
-                            <p className="text-center text-gray-600 text-[10px] font-bold uppercase tracking-widest">ChegoJá v6.2.3</p>
+                            <p className="text-center text-gray-600 text-[10px] font-bold uppercase tracking-widest">MoveBrasil v1.0.0</p>
                         </div>
                     </div>
                 </>
@@ -759,7 +759,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                         <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-red-500 border-2 border-brand-400 animate-pulse"></span>
                                     )}
                                 </div>
-                                <h1 className="chegoja-header-name text-gray-900 font-black text-2xl tracking-tight">Olá, {currentUser.username.split(' ')[0]}!</h1>
+                                <h1 className="movebrasil-header-name text-gray-900 font-black text-2xl tracking-tight">Olá, {currentUser.username.split(' ')[0]}!</h1>
                             </button>
                             <button
                                 onClick={() => setActiveTab('pay')}
@@ -775,7 +775,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                     <div className="flex-1 overflow-y-auto relative -mt-12 pb-32">
                         <div className="px-4 space-y-4">
                             {/* Card do Mapa */}
-                            <div className="chegoja-map-card rounded-3xl overflow-hidden shadow-lg h-52 relative bg-gray-200">
+                            <div className="movebrasil-map-card rounded-3xl overflow-hidden shadow-lg h-52 relative bg-gray-200">
                                 <AppMap drivers={drivers} userLocation={userLocation} onMarkerClick={onStartChat} settings={settings} />
                             </div>
 
@@ -786,7 +786,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                 className="w-full bg-white rounded-full py-4 px-6 flex items-center gap-3 shadow-lg active:scale-[0.98] transition-all"
                             >
                                 <span className="material-icons text-gray-900 text-2xl">search</span>
-                                <span className="chegoja-search-bar text-gray-900 text-xl font-black tracking-tight">Para onde vamos?</span>
+                                <span className="movebrasil-search-bar text-gray-900 text-xl font-black tracking-tight">Para onde vamos?</span>
                             </button>
 
                             {/* Banners promocionais em carrossel (cadastrados pelo admin) */}
@@ -846,17 +846,17 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                     <div className="bg-brand-400 px-5 pt-5 pb-6 shrink-0">
                         <button onClick={() => setIsMenuOpen(true)} className="flex items-center gap-3 active:scale-95 transition-transform">
                             <img src={currentUser.avatar_url || "/logo.png"} className="w-11 h-11 rounded-full object-cover border-2 border-white shadow" />
-                            <h1 className="chegoja-header-name text-gray-900 font-black text-2xl tracking-tight">Olá, {currentUser.username.split(' ')[0]}!</h1>
+                            <h1 className="movebrasil-header-name text-gray-900 font-black text-2xl tracking-tight">Olá, {currentUser.username.split(' ')[0]}!</h1>
                         </button>
                     </div>
 
                     <div className="flex-1 overflow-y-auto pb-32">
                         {/* Hero */}
-                        <div className="chegoja-delivery-hero text-center pt-8 pb-6 px-6">
+                        <div className="movebrasil-delivery-hero text-center pt-8 pb-6 px-6">
                             <p className="text-gray-700 font-bold text-xl tracking-wide uppercase">Você precisa,</p>
                             <div className="flex items-center justify-center gap-2 mt-1">
                                 <span className="material-icons text-brand-600 text-3xl bg-brand-100 rounded-lg p-1">arrow_forward</span>
-                                <h2 className="text-gray-900 font-black text-4xl tracking-tight">ChegoJá <span className="font-medium">Entrega</span></h2>
+                                <h2 className="text-gray-900 font-black text-4xl tracking-tight">MoveBrasil <span className="font-medium">Entrega</span></h2>
                             </div>
                             <div className="flex items-center justify-center gap-8 mt-6">
                                 <img
@@ -922,7 +922,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                         <div className="flex items-center justify-between">
                             <button onClick={() => setIsMenuOpen(true)} className="flex items-center gap-3 active:scale-95 transition-transform">
                                 <img src={currentUser.avatar_url || "/logo.png"} className="w-11 h-11 rounded-full object-cover border-2 border-white shadow" />
-                                <h1 className="chegoja-header-name text-gray-900 font-black text-2xl tracking-tight">Olá, {currentUser.username.split(' ')[0]}</h1>
+                                <h1 className="movebrasil-header-name text-gray-900 font-black text-2xl tracking-tight">Olá, {currentUser.username.split(' ')[0]}</h1>
                             </button>
                             <button onClick={() => setActiveTab('profile')} className="shrink-0 w-10 h-10 rounded-full bg-black/10 flex items-center justify-center active:scale-95">
                                 <span className="material-icons text-gray-900">person</span>
@@ -936,7 +936,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                             <div className="bg-white rounded-3xl p-6 shadow-lg">
                                 <p className="text-gray-500 font-bold text-sm mb-1">Saldo na Carteira (R$)</p>
                                 <div className="flex items-center justify-between">
-                                    <p className="chegoja-pay-balance text-gray-900 font-black text-4xl tracking-tight">
+                                    <p className="movebrasil-pay-balance text-gray-900 font-black text-4xl tracking-tight">
                                         {((currentUser.financial_balance || 0) + (sidebarCoins * (settings?.coin_value_brl || 0))).toFixed(2).replace('.', ',')}
                                     </p>
                                     <button
@@ -1226,7 +1226,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                             <div className="absolute bottom-20 left-6 right-6 z-30 animate-slide-up">
                                 <button
                                     onClick={confirmLocation}
-                                    className="w-full bg-whatsapp-green hover:bg-[#00a884] text-white py-4 rounded-2xl font-black text-sm uppercase tracking-wider shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                                    className="w-full bg-whatsapp-green hover:bg-[#009C3B] text-white py-4 rounded-2xl font-black text-sm uppercase tracking-wider shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2"
                                 >
                                     Confirmar Local <span className="material-icons text-sm">check_circle</span>
                                 </button>
@@ -1739,17 +1739,17 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                 <h2 className="text-2xl font-black text-white uppercase">Minha Carteira</h2>
                             </div>
 
-                            <div className="bg-gradient-to-br from-[#00a884] to-[#017561] rounded-[32px] p-8 shadow-2xl relative overflow-hidden">
+                            <div className="bg-gradient-to-br from-[#009C3B] to-[#017561] rounded-[32px] p-8 shadow-2xl relative overflow-hidden">
                                 <div className="relative z-10 text-center">
                                     <p className="text-white/70 text-xs font-bold uppercase tracking-widest mb-2">Saldo Disponível</p>
-                                    <h3 className="chegoja-pay-balance text-4xl font-black text-white">
+                                    <h3 className="movebrasil-pay-balance text-4xl font-black text-white">
                                         R$ {((currentUser.financial_balance || 0) + ((currentUser.wallet_coins || 0) * (settings?.coin_value_brl || 0))).toFixed(2)}
                                     </h3>
                                     <div className="mt-6 flex flex-col gap-4 items-center">
                                         <div className="bg-black/20 px-4 py-2 rounded-full"><span className="text-white font-bold">{currentUser.wallet_coins || 0} Moedas</span></div>
                                         <button
                                             onClick={onOpenWallet}
-                                            className="bg-white text-[#00a884] px-6 py-3 rounded-full font-black text-xs uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-lg flex items-center gap-2"
+                                            className="bg-white text-[#009C3B] px-6 py-3 rounded-full font-black text-xs uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-lg flex items-center gap-2"
                                         >
                                             <span className="material-icons text-sm">pix</span>
                                             Sacar via PIX
@@ -1770,7 +1770,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
             {/* Bottom Navigation - Estilo 99 (pílula flutuante: Corrida | Entrega | Pay) */}
             {viewState === 'home' && !activeRide && (activeTab === 'home' || activeTab === 'delivery' || activeTab === 'pay') && (
                 <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-[45] pb-safe-area">
-                    <div className="chegoja-bottom-nav bg-white rounded-full shadow-[0_8px_30px_rgba(0,0,0,0.2)] px-4 py-2 flex items-center gap-2">
+                    <div className="movebrasil-bottom-nav bg-white rounded-full shadow-[0_8px_30px_rgba(0,0,0,0.2)] px-4 py-2 flex items-center gap-2">
                         {([
                             { tab: 'home', icon: 'directions_car', label: 'Corrida' },
                             { tab: 'delivery', icon: 'inventory_2', label: 'Entrega' },
