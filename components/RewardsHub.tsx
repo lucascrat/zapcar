@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { brl, coinsLabel } from '../utils/format';
 import { UserProfile, UserRole, WalletTransaction, AppSettings, StoreProduct, StoreOrder, PayerFormData, PixPaymentResponse, CardFormData } from '../types';
 import { fetchWalletTransactions, fetchAppSettings, earnVideoCoin, fetchStoreProducts, purchaseStoreProduct, fetchMyStoreOrders, fetchUserProfile, updateUserProfile, createPaymentRequest } from '../services/supabaseClient';
 import { createProductPixPayment, createProductCardPayment, getPaymentStatus, checkPaymentByReference } from '../services/paymentService';
@@ -225,7 +226,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
             return;
         }
 
-        const confirmMsg = `Deseja resgatar "${product.name}" por ${product.price_coins} moedas ? `;
+        const confirmMsg = `Deseja resgatar "${product.name}" por ${coinsLabel(product.price_coins)}?`;
         if (!window.confirm(confirmMsg)) return;
 
         setBuying(product.id);
@@ -511,12 +512,12 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
         const coinsNeeded = Math.ceil(amountBrl / coinValue);
 
         if (coinsNeeded < 100) {
-            alert(`O valor mínimo para saque é de 100 moedas (R$ ${(100 * coinValue).toFixed(2)})`);
+            alert(`O valor mínimo para saque é de 100 moedas (R$ ${brl(100 * coinValue)})`);
             return;
         }
 
         if (userCoins < coinsNeeded) {
-            alert(`Saldo insuficiente. Você precisa de ${coinsNeeded} moedas para sacar R$ ${amountBrl.toFixed(2)}.`);
+            alert(`Saldo insuficiente. Você precisa de ${coinsNeeded} moedas para sacar R$ ${brl(amountBrl)}.`);
             return;
         }
 
@@ -553,8 +554,8 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
             {/* Unified Top Header */}
             <div className="bg-[#1f2c34] p-4 flex items-center justify-between shadow-xl shrink-0 pt-safe border-b border-white/5">
                 <div className="flex items-center gap-3">
-                    <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition text-gray-400">
-                        <span className="material-icons">close</span>
+                    <button onClick={onClose} aria-label="Voltar" className="p-2 hover:bg-white/10 rounded-full transition text-gray-300">
+                        <span className="material-icons">arrow_back</span>
                     </button>
                     <div>
                         <h1 className="text-xl font-black tracking-tight uppercase italic text-yellow-500">Prêmios ChegoJá</h1>
@@ -570,7 +571,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                     </div>
                     <span className="text-[8px] font-black text-white/70 uppercase tracking-tighter">Minhas Moedas</span>
                     <span className="mt-1 text-[8px] font-black text-white/90 uppercase tracking-tighter bg-black/20 px-2 py-0.5 rounded-full border border-white/10">
-                        R$ {((userCoins * (settings?.coin_value_brl || 0))).toFixed(2)}
+                        R$ {brl(((userCoins * (settings?.coin_value_brl || 0))))}
                     </span>
                 </div>
             </div>
@@ -588,7 +589,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                     onClick={() => setActiveTab('store')}
                     className={`flex-1 flex flex-col items-center py-3 rounded-xl transition-all ${activeTab === 'store' ? 'bg-orange-500/10 text-orange-500 font-black' : 'text-gray-500 border-transparent'}`}
                 >
-                    <span className="material-icons text-xl mb-0.5">{activeTab === 'store' ? 'shopping_bag' : 'shopping_outline'}</span>
+                    <span className="material-icons text-xl mb-0.5">shopping_bag</span>
                     <span className="text-[10px] uppercase font-black tracking-wider">Loja</span>
                 </button>
                 <button
@@ -642,8 +643,8 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                         <div className="grid grid-cols-2 gap-4">
                             <div className="bg-[#1f2c34] p-4 rounded-2xl border border-white/5">
                                 <span className="material-icons text-accent-400 text-lg mb-2">trending_up</span>
-                                <h4 className="text-[10px] font-black uppercase text-gray-500 mb-1">Status de Ganho</h4>
-                                <p className="text-sm font-bold text-white">Ilimitado</p>
+                                <h4 className="text-[10px] font-black uppercase text-gray-500 mb-1">Limite</h4>
+                                <p className="text-sm font-bold text-white">20 vídeos por dia</p>
                             </div>
                             <div className="bg-[#1f2c34] p-4 rounded-2xl border border-white/5">
                                 <span className="material-icons text-green-400 text-lg mb-2">verified</span>
@@ -743,10 +744,10 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                             <div className="relative z-10">
                                 <h4 className="text-[10px] font-black uppercase text-white/60 mb-1">Total acumulado</h4>
                                 <h2 className="text-4xl font-black text-white italic tracking-tighter">
-                                    {userCoins} <span className="text-xl opacity-60">MOEDAS</span>
+                                    {userCoins} <span className="text-xl opacity-60">{userCoins === 1 ? 'MOEDA' : 'MOEDAS'}</span>
                                 </h2>
                                 <p className="mt-2 text-[10px] font-bold text-white/50 bg-black/10 inline-block px-2 py-1 rounded">
-                                    VALOR ESTIMADO: R$ {((userCoins) * (settings?.coin_value_brl || 0)).toFixed(2)}
+                                    VALOR ESTIMADO: R$ {brl(((userCoins) * (settings?.coin_value_brl || 0)))}
                                 </p>
                                 <div className="mt-4">
                                     <button
@@ -776,7 +777,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                                                     <div>
                                                         <p className="text-xs font-bold text-white">{order.product?.name}</p>
                                                         <p className="text-[10px] text-gray-500">
-                                                            {order.payment_method === 'coins' ? `${order.amount_coins} moedas` : `R$ ${order.amount_money?.toFixed(2)}`}
+                                                            {order.payment_method === 'coins' ? coinsLabel(order.amount_coins) : `R$ ${brl(order.amount_money)}`}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -825,7 +826,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                                                 )}
                                                 {tx.amount_money !== 0 && (
                                                     <p className={`text-sm font-black ${tx.amount_money > 0 ? 'text-green-500' : 'text-red-500'}`}>
-                                                        {tx.amount_money > 0 ? '+' : ''}R$ {Math.abs(tx.amount_money).toFixed(2)}
+                                                        {tx.amount_money > 0 ? '+' : ''}R$ {brl(Math.abs(tx.amount_money))}
                                                     </p>
                                                 )}
                                             </div>
@@ -847,6 +848,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                         <BingoUserView
                             currentUser={currentUser}
                             onClose={() => setActiveTab('earn')}
+                            embedded
                         />
                     </div>
                 )}
@@ -874,7 +876,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                             <div className="bg-white/5 p-4 rounded-xl text-center">
                                 <p className="text-xs text-gray-400 uppercase font-bold mb-1">Disponível para Saque</p>
                                 <p className="text-2xl font-black text-white">
-                                    R$ {((userCoins) * (settings?.coin_value_brl || 0)).toFixed(2)}
+                                    R$ {brl(((userCoins) * (settings?.coin_value_brl || 0)))}
                                 </p>
                                 <p className="text-[10px] text-green-400 font-bold mt-1">Mínimo: 100 Moedas</p>
                             </div>
@@ -962,7 +964,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                                 <h2 className="font-bold text-lg">
                                     {paymentMethod === 'card' ? 'Pagamento Cartão' : 'Pagamento PIX'}
                                 </h2>
-                                <p className="text-xs opacity-80">{selectedProduct.name} - R$ {selectedProduct.price_brl.toFixed(2)}</p>
+                                <p className="text-xs opacity-80">{selectedProduct.name} - R$ {brl(selectedProduct.price_brl)}</p>
                             </div>
                         </div>
 
@@ -1275,9 +1277,9 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                                             onChange={e => setCardData({ ...cardData, installments: parseInt(e.target.value) })}
                                             className="w-full p-3 border border-gray-300 rounded-xl outline-none focus:ring-2 ring-purple-500 text-black bg-white"
                                         >
-                                            <option value={1}>1x de R$ {selectedProduct?.price_brl.toFixed(2)} (sem juros)</option>
+                                            <option value={1}>1x de R$ {brl(selectedProduct?.price_brl)} (sem juros)</option>
                                             {[2, 3, 4, 5, 6].map(n => (
-                                                <option key={n} value={n}>{n}x de R$ {((selectedProduct?.price_brl || 0) / n).toFixed(2)}</option>
+                                                <option key={n} value={n}>{n}x de R$ {brl(((selectedProduct?.price_brl || 0) / n))}</option>
                                             ))}
                                         </select>
                                     </div>

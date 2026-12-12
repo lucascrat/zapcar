@@ -30,7 +30,38 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        applySystemBarInsets();
         handleNotificationIntent(getIntent());
+    }
+
+    /**
+     * Com targetSdk 35+ o Android força o modo "edge to edge": o app desenha
+     * por baixo da barra de status e dos botões de navegação, e o WebView não
+     * informa esse espaço ao CSS (env(safe-area-inset-*) vem 0). Resultado: a
+     * faixa do topo ficava em cima do relógio/bateria e os rodapés embaixo dos
+     * botões do Android. Aqui o conteúdo recebe esse espaço como padding (e o
+     * do teclado também, para os campos não ficarem escondidos).
+     */
+    private void applySystemBarInsets() {
+        // Antes do Android 15 o sistema já reserva esse espaço sozinho.
+        if (Build.VERSION.SDK_INT < 35) return;
+        final int barColor = android.graphics.Color.parseColor("#111b21");
+        getWindow().getDecorView().setBackgroundColor(barColor);
+        androidx.core.view.WindowInsetsControllerCompat controller =
+                androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        controller.setAppearanceLightStatusBars(false);
+        controller.setAppearanceLightNavigationBars(false);
+
+        android.view.View content = findViewById(android.R.id.content);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
+            androidx.core.graphics.Insets bars = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                            | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            androidx.core.graphics.Insets ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime());
+            v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+            return androidx.core.view.WindowInsetsCompat.CONSUMED;
+        });
+        androidx.core.view.ViewCompat.requestApplyInsets(content);
     }
 
     @Override

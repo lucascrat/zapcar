@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { brl } from '../utils/format';
 import {
     fetchAllProfilesForAdmin,
     payDriverBalance,
@@ -319,7 +320,7 @@ export const AdminWalletManager: React.FC<AdminWalletManagerProps> = () => {
                                     <div className="flex items-center gap-4 border-t border-white/5 pt-4 md:border-t-0 md:pt-0 justify-between md:justify-end w-full md:w-auto">
                                         <div className="text-right">
                                             <p className="text-[10px] text-gray-500 uppercase font-black">Valor do Saque</p>
-                                            <p className="text-xl font-black text-whatsapp-green">R$ {req.amount_money.toFixed(2)}</p>
+                                            <p className="text-xl font-black text-whatsapp-green">R$ {brl(req.amount_money)}</p>
                                             {req.amount_coins > 0 && <p className="text-[9px] text-yellow-500 font-bold">({req.amount_coins} moedas)</p>}
                                         </div>
 
@@ -361,7 +362,7 @@ export const AdminWalletManager: React.FC<AdminWalletManagerProps> = () => {
                                             <div className="text-xs">
                                                 <span className="font-bold text-gray-300">{req.user?.username}</span>
                                                 <span className="mx-2 text-gray-600">•</span>
-                                                <span className="text-gray-500">R$ {req.amount_money.toFixed(2)}</span>
+                                                <span className="text-gray-500">R$ {brl(req.amount_money)}</span>
                                             </div>
                                             <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase ${req.status === 'paid' ? 'bg-green-500/20 text-green-500' : 'bg-red-500/20 text-red-500'}`}>
                                                 {req.status === 'paid' ? 'Pago' : 'Rejeitado'}
@@ -398,7 +399,7 @@ export const AdminWalletManager: React.FC<AdminWalletManagerProps> = () => {
                                     <div className="flex items-center gap-6">
                                         <div className="text-right">
                                             <p className="text-[10px] text-gray-500 uppercase font-black">Saldo a Receber</p>
-                                            <p className="text-xl font-black text-whatsapp-green italic">R$ {driver.financial_balance?.toFixed(2)}</p>
+                                            <p className="text-xl font-black text-whatsapp-green italic">R$ {brl(driver.financial_balance)}</p>
                                         </div>
                                         <button
                                             onClick={() => handlePayout(driver.id, driver.financial_balance || 0)}
@@ -416,7 +417,7 @@ export const AdminWalletManager: React.FC<AdminWalletManagerProps> = () => {
                         <div className="grid grid-cols-2 gap-4 mb-6">
                             <div className="bg-whatsapp-green/10 border border-whatsapp-green/20 p-4 rounded-2xl">
                                 <p className="text-[10px] text-gray-400 uppercase font-bold">Total Recebido (BRL)</p>
-                                <p className="text-2xl font-black text-whatsapp-green">R$ {transactions.reduce((acc, t) => acc + (t.amount_money > 0 ? t.amount_money : 0), 0).toFixed(2)}</p>
+                                <p className="text-2xl font-black text-whatsapp-green">R$ {brl(transactions.reduce((acc, t) => acc + (t.amount_money > 0 ? t.amount_money : 0), 0))}</p>
                             </div>
                             <div className="bg-orange-500/10 border border-orange-500/20 p-4 rounded-2xl">
                                 <p className="text-[10px] text-gray-400 uppercase font-bold">Total de Vendas</p>
@@ -444,7 +445,7 @@ export const AdminWalletManager: React.FC<AdminWalletManagerProps> = () => {
                                     </div>
                                     <div className="text-right">
                                         <p className={`text-lg font-black ${t.amount_money > 0 ? 'text-whatsapp-green' : 'text-red-500'}`}>
-                                            {t.amount_money > 0 ? '+' : ''} R$ {Math.abs(t.amount_money).toFixed(2)}
+                                            {t.amount_money > 0 ? '+' : ''} R$ {brl(Math.abs(t.amount_money))}
                                         </p>
                                         <span className="text-[8px] bg-white/5 text-gray-400 px-2 py-0.5 rounded-full font-bold uppercase">{t.type}</span>
                                     </div>

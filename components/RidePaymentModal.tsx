@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { brl } from '../utils/format';
 import { Ride, UserProfile, PayerFormData, CardFormData, PixPaymentResponse } from '../types';
 import { supabase, fetchAppSettings, payRideWithCoins } from '../services/supabaseClient';
 import { createRidePixPayment, createRideCardPayment, getPaymentStatus, checkPaymentByReference } from '../services/paymentService'; // Import new services
@@ -264,7 +265,7 @@ export const RidePaymentModal: React.FC<RidePaymentModalProps> = ({ ride, curren
         <div className="p-6 space-y-6">
             <div className="flex justify-between items-end">
                 <span className="text-gray-400 text-sm uppercase font-bold">Total a Pagar</span>
-                <span className="text-3xl font-black text-white">R$ {ridePrice.toFixed(2)}</span>
+                <span className="text-3xl font-black text-white">R$ {brl(ridePrice)}</span>
             </div>
 
             {userCoins > 0 && (
@@ -277,10 +278,10 @@ export const RidePaymentModal: React.FC<RidePaymentModalProps> = ({ ride, curren
                         </div>
                         <div className="flex-1 text-left">
                             <p className={`font-bold text-sm ${useCoins ? 'text-yellow-400' : 'text-gray-300'}`}>Usar Saldo em Moedas</p>
-                            <p className="text-xs text-gray-500">Saldo: {userCoins} (Desc. máx: R$ {(userCoins * COIN_VALUE).toFixed(2)})</p>
+                            <p className="text-xs text-gray-500">Saldo: {userCoins} (Desc. máx: R$ {brl((userCoins * COIN_VALUE))})</p>
                         </div>
                         {useCoins && (
-                            <span className="font-bold text-yellow-400">- R$ {maxDiscount.toFixed(2)}</span>
+                            <span className="font-bold text-yellow-400">- R$ {brl(maxDiscount)}</span>
                         )}
                     </div>
                 </div>
@@ -306,7 +307,7 @@ export const RidePaymentModal: React.FC<RidePaymentModalProps> = ({ ride, curren
             <div className="pt-4 border-t border-white/10">
                 <div className="flex justify-between items-center mb-4">
                     <span className="text-gray-400 text-sm">A Pagar Agora</span>
-                    <span className="text-2xl font-black text-whatsapp-green">R$ {finalCashAmount.toFixed(2)}</span>
+                    <span className="text-2xl font-black text-whatsapp-green">R$ {brl(finalCashAmount)}</span>
                 </div>
                 <button
                     onClick={handleInitialConfirm}
@@ -376,7 +377,7 @@ export const RidePaymentModal: React.FC<RidePaymentModalProps> = ({ ride, curren
             </div>
             <h2 className="text-xl font-black uppercase mb-2">Aguardando Confirmação</h2>
             <p className="text-sm text-gray-500 mb-6 max-w-xs mx-auto">
-                Realize o pagamento de <strong className="text-black">R$ {finalCashAmount.toFixed(2)}</strong> diretamente ao motorista.
+                Realize o pagamento de <strong className="text-black">R$ {brl(finalCashAmount)}</strong> diretamente ao motorista.
             </p>
             <p className="text-xs text-gray-400">Assim que o motorista confirmar, esta tela fechará automaticamente.</p>
         </div>

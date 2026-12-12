@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { brl } from '../utils/format';
 import { fetchDriverPlans } from '../services/supabaseClient';
 import { createPixPayment, getPaymentStatus, activatePlan, createSubscriptionCardPayment, checkPaymentByReference } from '../services/paymentService';
 import { UserProfile, PayerFormData, PixPaymentResponse, DriverPlan, CardFormData } from '../types';
@@ -353,11 +354,11 @@ export const DriverSubscription: React.FC<DriverSubscriptionProps> = ({ currentU
                                         <div className="p-6 flex-1 text-center">
                                             <h3 className="font-bold text-gray-800 text-lg mb-2">{plan.title}</h3>
                                             <div className="text-3xl font-bold text-accent-600 mb-2">
-                                                R$ {plan.price.toFixed(2).replace('.', ',')}
+                                                R$ {brl(plan.price)}
                                             </div>
                                             <p className="text-gray-500 text-sm mb-4">{plan.description}</p>
                                             <div className="text-xs text-gray-400 font-mono">
-                                                R$ {(plan.price / plan.days).toFixed(2)} / dia
+                                                R$ {brl((plan.price / plan.days))} / dia
                                             </div>
                                         </div>
                                         <div className="p-4 bg-gray-50 border-t border-gray-100">

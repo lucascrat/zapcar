@@ -8,9 +8,11 @@ import { AdMobService } from '../services/adMobService';
 interface BingoUserViewProps {
     currentUser: UserProfile;
     onClose: () => void;
+    /** Dentro da aba Bingo de Prêmios: sem cabeçalho próprio (já existe o de Prêmios). */
+    embedded?: boolean;
 }
 
-export const BingoUserView: React.FC<BingoUserViewProps> = ({ currentUser, onClose }) => {
+export const BingoUserView: React.FC<BingoUserViewProps> = ({ currentUser, onClose, embedded = false }) => {
     const [settings, setSettings] = useState<BingoSettings | null>(null);
     const [card, setCard] = useState<BingoCard | null>(null);
     const [drawnSet, setDrawnSet] = useState<Set<number>>(new Set());
@@ -135,19 +137,16 @@ export const BingoUserView: React.FC<BingoUserViewProps> = ({ currentUser, onClo
     return (
         <div className="flex-1 flex flex-col h-full bg-[#111b21] text-white relative overflow-y-auto custom-scrollbar pb-24">
             {/* AdMob Banner Removed */}
-            {/* Header */}
-            <div className="bg-purple-900 p-4 flex justify-between items-center shadow-lg shrink-0">
-                <div className="flex items-center gap-2">
-                    <button onClick={onClose} className="mr-2 p-1 rounded-full hover:bg-white/10 transition">
+            {/* Header (só quando aberto sozinho; dentro de Prêmios já há cabeçalho) */}
+            {!embedded && (
+                <div className="bg-purple-900 p-4 flex items-center gap-2 shadow-lg shrink-0">
+                    <button onClick={onClose} aria-label="Voltar" className="mr-2 p-1 rounded-full hover:bg-white/10 transition">
                         <span className="material-icons text-white">arrow_back</span>
                     </button>
                     <span className="material-icons text-yellow-400 text-3xl">casino</span>
-                    <h1 className="text-xl font-bold text-white tracking-wider">PRÊMIOS CHEGOJÁ</h1>
+                    <h1 className="text-xl font-bold text-white tracking-wider">BINGO CHEGOJÁ</h1>
                 </div>
-                <button onClick={onClose} className="text-white hover:text-gray-300">
-                    <span className="material-icons">close</span>
-                </button>
-            </div>
+            )}
 
             <div className="flex flex-col lg:flex-row gap-6 p-4 max-w-6xl mx-auto w-full">
 

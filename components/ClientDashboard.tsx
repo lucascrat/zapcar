@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { brl, coinsLabel } from '../utils/format';
 import { UserProfile, UserRole, Ride, DriverStatus, AppSettings, Coupon, Message } from '../types';
 import { fetchOnlineDrivers, createRideRequest, fetchActiveRide, fetchRideById, subscribeToRides, fetchAppSettings, cancelRide, subscribeToProfiles, fetchAvailableCoupons, useCoupon, updateUserProfile, supabase, fetchUserProfile, fetchAdminContact, fetchMessages, subscribeToMessages, markMessagesAsRead } from '../services/supabaseClient';
 import { notifyNextDriver } from '../services/sequentialNotifications';
@@ -922,7 +923,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                         <div className="flex items-center justify-between">
                             <button onClick={() => setIsMenuOpen(true)} className="flex items-center gap-3 active:scale-95 transition-transform">
                                 <img src={currentUser.avatar_url || "/logo.png"} className="w-11 h-11 rounded-full object-cover border-2 border-white shadow" />
-                                <h1 className="chegoja-header-name text-gray-900 font-black text-2xl tracking-tight">Olá, {currentUser.username.split(' ')[0]}</h1>
+                                <h1 className="chegoja-header-name text-gray-900 font-black text-2xl tracking-tight">Olá, {currentUser.username.split(' ')[0]}!</h1>
                             </button>
                             <button onClick={() => setActiveTab('profile')} className="shrink-0 w-10 h-10 rounded-full bg-black/10 flex items-center justify-center active:scale-95">
                                 <span className="material-icons text-gray-900">person</span>
@@ -934,10 +935,10 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                         <div className="px-4 space-y-4">
                             {/* Card de Saldo */}
                             <div className="bg-white rounded-3xl p-6 shadow-lg">
-                                <p className="text-gray-500 font-bold text-sm mb-1">Saldo na Carteira (R$)</p>
+                                <p className="text-gray-500 font-bold text-sm mb-1">Suas moedas valem</p>
                                 <div className="flex items-center justify-between">
                                     <p className="chegoja-pay-balance text-gray-900 font-black text-4xl tracking-tight">
-                                        {((currentUser.financial_balance || 0) + (sidebarCoins * (settings?.coin_value_brl || 0))).toFixed(2).replace('.', ',')}
+                                        R$ {brl((currentUser.financial_balance || 0) + (sidebarCoins * (settings?.coin_value_brl || 0)))}
                                     </p>
                                     <button
                                         onClick={onOpenWallet}
@@ -948,7 +949,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                 </div>
                                 <div className="flex items-center gap-2 mt-2">
                                     <span className="material-icons text-brand-600 text-sm">stars</span>
-                                    <span className="text-gray-600 text-sm font-bold">{sidebarCoins} moedas acumuladas</span>
+                                    <span className="text-gray-600 text-sm font-bold">{coinsLabel(sidebarCoins)} {sidebarCoins === 1 ? 'acumulada' : 'acumuladas'}</span>
                                 </div>
 
                                 {/* Atalhos dentro do card */}
@@ -1283,7 +1284,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                                         {/* Coupon Info */}
                                                         <div className="flex-1">
                                                             <p className="text-gray-900 font-black text-sm leading-tight">
-                                                                R$ {coupon.discount_value.toFixed(2)} OFF
+                                                                R$ {brl(coupon.discount_value)} OFF
                                                             </p>
                                                             <p className="text-gray-500 text-[8px] uppercase font-bold tracking-tight mt-0.5 leading-none">
                                                                 Válido para: {coupon.vehicle_type === 'all' ? 'Qualquer veículo' : (coupon.vehicle_type === 'car' ? 'Carro' : 'Moto')}
@@ -1356,9 +1357,9 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                                 return (
                                                     <>
                                                         {hasDiscount && (
-                                                            <p className="text-gray-400 line-through text-[10px] font-bold">R$ {basePrice.toFixed(2)}</p>
+                                                            <p className="text-gray-400 line-through text-[10px] font-bold">R$ {brl(basePrice)}</p>
                                                         )}
-                                                        <p className="text-accent-600 font-black text-lg">R$ {finalPrice.toFixed(2)}</p>
+                                                        <p className="text-accent-600 font-black text-lg">R$ {brl(finalPrice)}</p>
                                                     </>
                                                 );
                                             })()}
@@ -1406,9 +1407,9 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                                 return (
                                                     <>
                                                         {hasDiscount && (
-                                                            <p className="text-gray-400 line-through text-[10px] font-bold">R$ {basePrice.toFixed(2)}</p>
+                                                            <p className="text-gray-400 line-through text-[10px] font-bold">R$ {brl(basePrice)}</p>
                                                         )}
-                                                        <p className="text-orange-600 font-black text-lg">R$ {finalPrice.toFixed(2)}</p>
+                                                        <p className="text-orange-600 font-black text-lg">R$ {brl(finalPrice)}</p>
                                                     </>
                                                 );
                                             })()}
@@ -1723,10 +1724,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                     {activeTab === 'rewards' && (
                         /* Rewards View */
                         <div className="h-full flex flex-col bg-[#111b21] pb-safe-area">
-                            <div className="p-4 flex items-center gap-4">
-                                <button onClick={() => setActiveTab('home')} className="material-icons text-white">arrow_back</button>
-                                <h2 className="text-xl font-black text-white uppercase">Prêmios & Cupons</h2>
-                            </div>
+                            {/* O RewardsHub já tem cabeçalho próprio (voltar + título + moedas). */}
                             <RewardsHub currentUser={currentUser} onClose={() => setActiveTab('home')} onUpdateUser={() => { }} />
                         </div>
                     )}
@@ -1743,7 +1741,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                 <div className="relative z-10 text-center">
                                     <p className="text-white/70 text-xs font-bold uppercase tracking-widest mb-2">Saldo Disponível</p>
                                     <h3 className="chegoja-pay-balance text-4xl font-black text-white">
-                                        R$ {((currentUser.financial_balance || 0) + ((currentUser.wallet_coins || 0) * (settings?.coin_value_brl || 0))).toFixed(2)}
+                                        R$ {brl(((currentUser.financial_balance || 0) + ((currentUser.wallet_coins || 0) * (settings?.coin_value_brl || 0))))}
                                     </h3>
                                     <div className="mt-6 flex flex-col gap-4 items-center">
                                         <div className="bg-black/20 px-4 py-2 rounded-full"><span className="text-white font-bold">{currentUser.wallet_coins || 0} Moedas</span></div>

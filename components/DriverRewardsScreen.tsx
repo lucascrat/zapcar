@@ -3,6 +3,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { brl } from '../utils/format';
 import {
     fetchRewardsConfig,
     fetchRewardTiers,
@@ -171,12 +172,12 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
                         {earnedTier ? (
                             <p className="text-green-400 text-[11px] mt-2 flex items-center gap-1 font-bold">
                                 <span className="material-icons text-sm">check_circle</span>
-                                Você ganhou: {earnedTier.badge_emoji} R$ {earnedTier.prize_value.toFixed(2).replace('.', ',')}
+                                Você ganhou: {earnedTier.badge_emoji} R$ {brl(earnedTier.prize_value)}
                                 {nextTier && ' · Continue para ganhar mais!'}
                             </p>
                         ) : nextTier ? (
                             <p className="text-gray-400 text-[11px] mt-2">
-                                Faltam <span className="text-yellow-400 font-bold">{nextTier.min_rides - myRides}</span> corridas para ganhar R$ {nextTier.prize_value.toFixed(2).replace('.', ',')}
+                                Faltam <span className="text-yellow-400 font-bold">{nextTier.min_rides - myRides}</span> corridas para ganhar R$ {brl(nextTier.prize_value)}
                             </p>
                         ) : null}
                     </div>
@@ -244,7 +245,7 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
                                         <p className="text-gray-400 text-[10px] mt-0.5 leading-tight">{tier.description}</p>
                                         <div className="mt-2 flex items-center justify-between">
                                             <span className="text-white font-black text-lg">
-                                                R$ {tier.prize_value.toFixed(2).replace('.', ',')}
+                                                R$ {brl(tier.prize_value)}
                                             </span>
                                             {achieved ? (
                                                 <span

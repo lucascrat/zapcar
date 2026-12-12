@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { brl } from '../utils/format';
 import { UserProfile, Ride } from '../types';
 import { fetchDriverHistory } from '../services/supabaseClient';
 
@@ -119,18 +120,18 @@ export const DriverHistory: React.FC<DriverHistoryProps> = ({ currentUser, onClo
             <div className="px-4 pb-2 grid grid-cols-2 gap-3 shrink-0">
                 <div className="bg-[#202c33] p-3 rounded-xl border-l-4 border-green-500">
                     <p className="text-[10px] text-gray-400 uppercase">Ganhos Totais</p>
-                    <p className="text-lg font-bold text-white">R$ {stats.totalEarnings.toFixed(2)}</p>
+                    <p className="text-lg font-bold text-white">R$ {brl(stats.totalEarnings)}</p>
                     <p className="text-[10px] text-gray-500">{stats.count} corridas</p>
                 </div>
                 <div className="bg-[#202c33] p-3 rounded-xl border-l-4 border-accent-500">
                     <p className="text-[10px] text-gray-400 uppercase">A Receber (Bônus Cupons)</p>
-                    <p className="text-lg font-bold text-white">R$ {stats.digitalEarnings.toFixed(2)}</p>
+                    <p className="text-lg font-bold text-white">R$ {brl(stats.digitalEarnings)}</p>
                     <p className="text-[10px] text-gray-500">Subsídio App</p>
                 </div>
                 <div className="col-span-2 bg-[#202c33] p-3 rounded-xl border-l-4 border-yellow-500 flex justify-between items-center">
                     <div>
                         <p className="text-[10px] text-gray-400 uppercase">Dinheiro em Mãos</p>
-                        <p className="text-lg font-bold text-white">R$ {stats.cashEarnings.toFixed(2)}</p>
+                        <p className="text-lg font-bold text-white">R$ {brl(stats.cashEarnings)}</p>
                     </div>
                     <span className="material-icons text-yellow-500 opacity-50 text-3xl">payments</span>
                 </div>
@@ -162,7 +163,7 @@ export const DriverHistory: React.FC<DriverHistoryProps> = ({ currentUser, onClo
                                     </p>
                                 </div>
                                 <div className="text-right">
-                                    <p className="text-green-400 font-bold">R$ {(ride.final_price || ride.estimated_price || 0).toFixed(2)}</p>
+                                    <p className="text-green-400 font-bold">R$ {brl((ride.final_price || ride.estimated_price || 0))}</p>
                                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-gray-300 uppercase">
                                         {ride.payment_method === 'cash' ? 'Dinheiro' : 'App/Pix'}
                                     </span>

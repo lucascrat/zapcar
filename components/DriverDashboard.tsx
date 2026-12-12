@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { brl } from '../utils/format';
 import { UserProfile, AppSettings, DriverStatus, Message } from '../types';
 import { fetchAppSettings, updateDriverStatus, fetchAdminContact, fetchMessages, subscribeToMessages, markMessagesAsRead, fetchOnlineDrivers, uploadFile, updateUserProfile } from '../services/supabaseClient';
 import { acceptRideSequential, rejectRideSequential } from '../services/sequentialNotifications';
@@ -472,7 +473,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
                     </div>
                     <div>
                         <p className="text-gray-400 text-[10px] uppercase font-bold tracking-wider">Ganhos do Dia</p>
-                        <p className="text-xl md:text-2xl font-black text-green-500">R$ {dayEarnings.toFixed(2)}</p>
+                        <p className="text-xl md:text-2xl font-black text-green-500">R$ {brl(dayEarnings)}</p>
                     </div>
                 </div>
                 <button

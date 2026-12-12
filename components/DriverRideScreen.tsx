@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { brl } from '../utils/format';
 import { Ride, UserProfile, AppSettings, Message } from '../types';
 import { AppMap } from './AppMap';
 import { AdMobService } from '../services/adMobService';
@@ -312,7 +313,7 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                                     <div className="bg-white/5 p-3 px-4 rounded-2xl border border-white/10 flex items-center justify-between">
                                         <div>
                                             <p className="text-gray-500 text-[8px] uppercase font-black tracking-widest">Cobrar do Cliente</p>
-                                            <p className="text-whatsapp-green font-black text-2xl">R$ {ride.estimated_price?.toFixed(2)}</p>
+                                            <p className="text-whatsapp-green font-black text-2xl">R$ {brl(ride.estimated_price)}</p>
                                         </div>
                                         <div className="text-right">
                                             <p className="text-gray-500 text-[8px] uppercase font-black tracking-widest">Método</p>

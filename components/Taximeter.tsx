@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { brl } from '../utils/format';
 import { UserProfile, AppSettings } from '../types';
 import { fetchAppSettings } from '../services/supabaseClient';
 import { calculateCategoryPrice } from '../services/pricing';
@@ -143,7 +144,7 @@ export const Taximeter: React.FC<TaximeterProps> = ({ currentUser, onClose }) =>
         <div className="p-8 text-center bg-black font-mono">
           <p className="text-gray-500 text-sm mb-1 uppercase tracking-widest">Valor a Pagar</p>
           <div className="text-6xl font-bold text-green-500 mb-6 drop-shadow-[0_0_10px_rgba(34,197,94,0.5)]">
-            R$ {fare.toFixed(2)}
+            R$ {brl(fare)}
           </div>
 
           <div className="grid grid-cols-2 gap-4 border-t border-gray-800 pt-6">

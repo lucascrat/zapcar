@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { brl } from '../utils/format';
 import { UserProfile, AppPaymentRequest } from '../types';
 import { updateUserProfile, fetchUserProfile, createPaymentRequest, fetchMyPaymentRequests, uploadFile } from '../services/supabaseClient';
 import { useVehicleCategories } from '../src/contexts/VehicleCategoriesContext';
@@ -640,7 +641,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                         {/* Balance Card */}
                         <div className="bg-gradient-to-br from-green-500/20 to-emerald-500/10 p-6 rounded-2xl border border-green-500/30 text-center">
                             <p className="text-gray-400 text-sm uppercase font-bold mb-1">Saldo Disponível</p>
-                            <p className="text-4xl font-black text-green-500">R$ {(currentUser.financial_balance || 0).toFixed(2)}</p>
+                            <p className="text-4xl font-black text-green-500">R$ {brl((currentUser.financial_balance || 0))}</p>
                             {currentUser.pix_key ? (
                                 <p className="text-xs text-gray-400 mt-2 flex items-center justify-center gap-1">
                                     <span className="material-icons text-xs text-teal-400">pix</span>
@@ -673,7 +674,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                 {paidRequests.map(req => (
                                     <div key={req.id} className="flex justify-between items-center bg-black/20 p-3 rounded-xl mt-2">
                                         <div>
-                                            <p className="text-white font-bold">R$ {req.amount_money.toFixed(2)}</p>
+                                            <p className="text-white font-bold">R$ {brl(req.amount_money)}</p>
                                             <p className="text-[10px] text-gray-400">
                                                 {new Date((req as any).paid_at || req.updated_at).toLocaleString('pt-BR')}
                                             </p>
@@ -696,7 +697,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                 {pendingRequests.map(req => (
                                     <div key={req.id} className="flex justify-between items-center bg-black/20 p-3 rounded-xl mt-2">
                                         <div>
-                                            <p className="text-white font-bold">R$ {req.amount_money.toFixed(2)}</p>
+                                            <p className="text-white font-bold">R$ {brl(req.amount_money)}</p>
                                             <p className="text-[10px] text-gray-400">{new Date(req.created_at).toLocaleString('pt-BR')}</p>
                                         </div>
                                         <span className="text-[10px] bg-yellow-500/20 text-yellow-500 px-2 py-1 rounded-full font-bold">Aguardando</span>
@@ -717,7 +718,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                 {rejectedRequests.map(req => (
                                     <div key={req.id} className="bg-black/20 p-3 rounded-xl mt-2">
                                         <div className="flex justify-between items-center">
-                                            <p className="text-white font-bold">R$ {req.amount_money.toFixed(2)}</p>
+                                            <p className="text-white font-bold">R$ {brl(req.amount_money)}</p>
                                             <span className="text-[10px] bg-green-500/20 text-green-400 px-2 py-1 rounded-full font-bold">
                                                 Valor devolvido
                                             </span>
