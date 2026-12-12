@@ -20,9 +20,10 @@ export const BingoUserView: React.FC<BingoUserViewProps> = ({ currentUser, onClo
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
+        // Sem propagandas no Bingo (antes abria banner + anúncio de tela cheia).
+        // Remove um banner que tenha ficado aberto de outra tela.
         if (window.Capacitor?.isNativePlatform()) {
-            AdMobService.showBanner().catch(() => { });
-            AdMobService.showInterstitial().catch(() => { });
+            AdMobService.removeBanner().catch(() => { });
         }
 
         loadData();
@@ -32,9 +33,6 @@ export const BingoUserView: React.FC<BingoUserViewProps> = ({ currentUser, onClo
         });
         return () => {
             sub?.unsubscribe?.();
-            if (window.Capacitor?.isNativePlatform()) {
-                AdMobService.removeBanner().catch(() => { });
-            }
         }
     }, []);
 

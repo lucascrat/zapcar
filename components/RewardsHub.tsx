@@ -18,7 +18,9 @@ interface RewardsHubProps {
 type RewardsTab = 'earn' | 'store' | 'wallet' | 'bingo';
 
 export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, onUpdateUser, initialTab = 'earn' }) => {
-    const [activeTab, setActiveTab] = useState<RewardsTab>(initialTab);
+    // Simplificado: para o cliente esta tela agora é só a carteira (saldo, saque e
+    // histórico). As abas Ganhar (vídeo premiado) e Loja saíram; o Bingo tem tela própria.
+    const [activeTab, setActiveTab] = useState<RewardsTab>('wallet');
     const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
     const [orders, setOrders] = useState<StoreOrder[]>([]);
     const [products, setProducts] = useState<StoreProduct[]>([]);
@@ -112,13 +114,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
             refreshUser();
         }
         if (activeTab === 'store') loadStoreData();
-        if (window.Capacitor?.isNativePlatform()) {
-            if (['earn','store','wallet'].includes(activeTab)) {
-                AdMobService.showBanner().catch(() => {});
-            } else {
-                AdMobService.hideBanner().catch(() => {});
-            }
-        }
+
     }, [activeTab]);
 
     const refreshUser = async () => {
@@ -551,61 +547,12 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
 
     return (
         <div className="flex-1 flex flex-col h-full bg-[#0b141a] text-white animate-fade-in relative">
-            {/* Unified Top Header */}
-            <div className="bg-[#1f2c34] p-4 flex items-center justify-between shadow-xl shrink-0 pt-safe border-b border-white/5">
-                <div className="flex items-center gap-3">
-                    <button onClick={onClose} aria-label="Voltar" className="p-2 hover:bg-white/10 rounded-full transition text-gray-300">
-                        <span className="material-icons">arrow_back</span>
-                    </button>
-                    <div>
-                        <h1 className="text-xl font-black tracking-tight uppercase italic text-yellow-500">Prêmios ChegoJá</h1>
-                        <p className="text-[9px] text-gray-500 font-bold uppercase tracking-[0.2em]">Onde sua fidelidade vale ouro</p>
-                    </div>
-                </div>
-
-                {/* Balance Badge */}
-                <div className="bg-gradient-to-r from-yellow-500 to-orange-600 px-4 py-2 rounded-2xl flex flex-col items-end shadow-lg shadow-orange-950/20 active:scale-95 transition-transform" onClick={() => setActiveTab('wallet')}>
-                    <div className="flex items-center gap-1.5">
-                        <span className="material-icons text-white text-xs">stars</span>
-                        <span className="text-white font-black text-sm">{userCoins}</span>
-                    </div>
-                    <span className="text-[8px] font-black text-white/70 uppercase tracking-tighter">Minhas Moedas</span>
-                    <span className="mt-1 text-[8px] font-black text-white/90 uppercase tracking-tighter bg-black/20 px-2 py-0.5 rounded-full border border-white/10">
-                        R$ {brl(((userCoins * (settings?.coin_value_brl || 0))))}
-                    </span>
-                </div>
-            </div>
-
-            {/* Custom Navigation Tab Bar */}
-            <div className="flex bg-[#1f2c34] p-1 gap-1 border-b border-white/5 shadow-md">
-                <button
-                    onClick={() => setActiveTab('earn')}
-                    className={`flex-1 flex flex-col items-center py-3 rounded-xl transition-all ${activeTab === 'earn' ? 'bg-yellow-400/10 text-yellow-400 font-black' : 'text-gray-500 border-transparent'}`}
-                >
-                    <span className="material-icons text-xl mb-0.5">{activeTab === 'earn' ? 'play_circle' : 'play_circle_outline'}</span>
-                    <span className="text-[10px] uppercase font-black tracking-wider">Ganhar</span>
+            {/* Cabeçalho: só a carteira */}
+            <div className="bg-[#1f2c34] p-4 flex items-center gap-3 shadow-xl shrink-0 pt-safe border-b border-white/5">
+                <button onClick={onClose} aria-label="Voltar" className="p-2 hover:bg-white/10 rounded-full transition text-gray-300">
+                    <span className="material-icons">arrow_back</span>
                 </button>
-                <button
-                    onClick={() => setActiveTab('store')}
-                    className={`flex-1 flex flex-col items-center py-3 rounded-xl transition-all ${activeTab === 'store' ? 'bg-orange-500/10 text-orange-500 font-black' : 'text-gray-500 border-transparent'}`}
-                >
-                    <span className="material-icons text-xl mb-0.5">shopping_bag</span>
-                    <span className="text-[10px] uppercase font-black tracking-wider">Loja</span>
-                </button>
-                <button
-                    onClick={() => setActiveTab('bingo')}
-                    className={`flex-1 flex flex-col items-center py-3 rounded-xl transition-all ${activeTab === 'bingo' ? 'bg-purple-500/10 text-purple-500 font-black' : 'text-gray-500 border-transparent'}`}
-                >
-                    <span className="material-icons text-xl mb-0.5">casino</span>
-                    <span className="text-[10px] uppercase font-black tracking-wider">Bingo</span>
-                </button>
-                <button
-                    onClick={() => setActiveTab('wallet')}
-                    className={`flex-1 flex flex-col items-center py-3 rounded-xl transition-all ${activeTab === 'wallet' ? 'bg-green-500/10 text-green-500 font-black' : 'text-gray-500 border-transparent'}`}
-                >
-                    <span className="material-icons text-xl mb-0.5">{activeTab === 'wallet' ? 'account_balance_wallet' : 'account_balance_wallet'}</span>
-                    <span className="text-[10px] uppercase font-black tracking-wider">Carteira</span>
-                </button>
+                <h1 className="text-xl font-black tracking-tight text-white">Minha Carteira</h1>
             </div>
 
             {/* Scrollable Content */}
@@ -857,8 +804,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
             <div className="p-4 bg-[#1f2c34] border-t border-white/5 flex items-center gap-3">
                 <span className="material-icons text-gray-500 text-lg">verified_user</span>
                 <p className="text-[9px] text-gray-500 font-medium leading-tight">
-                    Sistema de fidelidade verificado. Os prêmios são entregues via contato direto no WhatsApp após o resgate.
-                    Assista vídeos completos para garantir suas moedas.
+                    Saques via PIX são conferidos pela central antes do pagamento. Dúvidas? Fale com o Suporte no menu.
                 </p>
             </div>
 

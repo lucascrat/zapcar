@@ -12,7 +12,6 @@ import { AppMap } from './AppMap';
 import { RideStatusOverlay } from './RideStatusOverlay';
 import { ChatWindow } from './ChatWindow';
 import { sendNotification } from '../services/notificationSender';
-import { RewardsHub } from './RewardsHub';
 import { geocodeForward, geocodeReverse, getDirections } from '../services/placesService';
 import { soundService } from '../services/soundService';
 import { calculateCategoryPrice } from '../services/pricing';
@@ -28,6 +27,24 @@ interface ClientDashboardProps {
     onUpdateUser?: (user: UserProfile) => void;
     onLogout: () => void;
 }
+
+/** Card do Bingo em destaque (início e Pay): um único atalho, grande e claro. */
+const BingoHighlightCard: React.FC<{ onClick: () => void }> = ({ onClick }) => (
+    <button
+        onClick={onClick}
+        className="w-full bg-gradient-to-br from-brand-400 to-emerald-600 rounded-3xl p-5 text-left shadow-lg active:scale-[0.98] transition-all flex items-center gap-4"
+    >
+        <div className="w-16 h-16 rounded-2xl bg-white/90 flex items-center justify-center shrink-0 shadow">
+            <span className="material-icons text-4xl text-emerald-700">casino</span>
+        </div>
+        <div className="flex-1 min-w-0">
+            <span className="inline-block bg-yellow-300 text-gray-900 text-[10px] font-black px-2 py-0.5 rounded-md uppercase mb-1">Sorteio ativo</span>
+            <p className="text-white font-black text-xl leading-tight">Bingo ChegoJá</p>
+            <p className="text-white/90 text-sm font-medium">Veja sua cartela e concorra a prêmios</p>
+        </div>
+        <span className="material-icons text-white text-3xl">chevron_right</span>
+    </button>
+);
 
 export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     currentUser,
@@ -721,10 +738,9 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                             <MenuItem icon="map" label="Mapa" active={activeTab === 'home'} onClick={() => { setActiveTab('home'); setIsMenuOpen(false); }} />
                             <MenuItem icon="person" label="Perfil" active={activeTab === 'profile'} onClick={() => { setActiveTab('profile'); setIsMenuOpen(false); }} />
                             {/* <MenuItem icon="people" label="Motoristas" active={activeTab === 'drivers'} onClick={() => { setActiveTab('drivers'); setIsMenuOpen(false); }} /> */}
+                            <MenuItem icon="casino" label="Bingo" onClick={() => { onOpenBingo(); setIsMenuOpen(false); }} />
                             <MenuItem icon="account_balance_wallet" label="Carteira" active={activeTab === 'wallet'} onClick={() => { setActiveTab('wallet'); setIsMenuOpen(false); }} />
-                            <MenuItem icon="card_giftcard" label="Prêmios" active={activeTab === 'rewards'} onClick={() => { setActiveTab('rewards'); setIsMenuOpen(false); }} />
                             <div className="h-px bg-white/5 my-3 mx-4"></div>
-                            <MenuItem icon="style" label="Bingo" onClick={() => { onOpenBingo(); setIsMenuOpen(false); }} />
                             <MenuItem icon="support_agent" label="Suporte" badge={unreadSupportCount} onClick={openSupportChat} />
                         </div>
 
@@ -812,27 +828,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
 
                             {/* Praticidade / Atalhos */}
                             <div>
-                                <h3 className="text-gray-900 font-black text-lg mb-3 px-1">Praticidade no dia a dia</h3>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <button
-                                        onClick={() => setActiveTab('rewards')}
-                                        className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl p-4 text-left active:scale-[0.98] transition-all shadow-sm"
-                                    >
-                                        <div className="h-1 w-8 bg-blue-500 rounded-full mb-2"></div>
-                                        <p className="text-gray-900 font-black text-sm uppercase leading-tight">Cupons de Desconto</p>
-                                        <p className="text-gray-600 text-xs mt-1">Economize nas corridas!</p>
-                                        <span className="material-icons text-blue-500 text-3xl mt-2">local_offer</span>
-                                    </button>
-                                    <button
-                                        onClick={onOpenBingo}
-                                        className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-2xl p-4 text-left active:scale-[0.98] transition-all shadow-sm"
-                                    >
-                                        <div className="h-1 w-8 bg-orange-500 rounded-full mb-2"></div>
-                                        <p className="text-gray-900 font-black text-sm uppercase leading-tight">Sorteio Ativo</p>
-                                        <p className="text-gray-600 text-xs mt-1">Veja sua cartela do Bingo</p>
-                                        <span className="material-icons text-orange-500 text-3xl mt-2">emoji_events</span>
-                                    </button>
-                                </div>
+                                <BingoHighlightCard onClick={onOpenBingo} />
                             </div>
                         </div>
                     </div>
@@ -962,37 +958,15 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                         <span className="material-icons text-gray-900 text-2xl">receipt_long</span>
                                         <span className="text-gray-700 text-xs font-bold">Extrato</span>
                                     </button>
-                                    <button onClick={() => setActiveTab('rewards')} className="flex flex-col items-center gap-2 active:scale-95 transition-all">
-                                        <span className="material-icons text-gray-900 text-2xl">local_offer</span>
-                                        <span className="text-gray-700 text-xs font-bold">Cupons</span>
+                                    <button onClick={onOpenBingo} className="flex flex-col items-center gap-2 active:scale-95 transition-all">
+                                        <span className="material-icons text-gray-900 text-2xl">casino</span>
+                                        <span className="text-gray-700 text-xs font-bold">Bingo</span>
                                     </button>
                                 </div>
                             </div>
 
-                            {/* Serviços */}
-                            <div>
-                                <div className="flex items-center justify-between px-1 mb-3">
-                                    <h3 className="text-gray-900 font-black text-lg">Serviços</h3>
-                                </div>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <button onClick={() => setActiveTab('rewards')} className="bg-white rounded-2xl p-4 text-left shadow-sm active:scale-[0.98] transition-all relative overflow-hidden">
-                                        <span className="absolute top-3 right-3 bg-teal-100 text-teal-700 text-[9px] font-black px-2 py-0.5 rounded-md uppercase">Grátis</span>
-                                        <div className="w-10 h-10 rounded-xl bg-teal-50 flex items-center justify-center mb-2">
-                                            <span className="material-icons text-teal-600">card_giftcard</span>
-                                        </div>
-                                        <p className="text-gray-900 font-black text-sm">Prêmios</p>
-                                        <p className="text-gray-500 text-xs">Recompensas e cupons</p>
-                                    </button>
-                                    <button onClick={onOpenBingo} className="bg-white rounded-2xl p-4 text-left shadow-sm active:scale-[0.98] transition-all relative overflow-hidden">
-                                        <span className="absolute top-3 right-3 bg-orange-100 text-orange-700 text-[9px] font-black px-2 py-0.5 rounded-md uppercase">Ativo</span>
-                                        <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center mb-2">
-                                            <span className="material-icons text-orange-500">casino</span>
-                                        </div>
-                                        <p className="text-gray-900 font-black text-sm">Bingo</p>
-                                        <p className="text-gray-500 text-xs">Sorteio de prêmios</p>
-                                    </button>
-                                </div>
-                            </div>
+                            {/* Bingo em destaque */}
+                            <BingoHighlightCard onClick={onOpenBingo} />
 
                             {/* Banners também aparecem na área Pay */}
                             <AdBanner />
@@ -1718,14 +1692,6 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                     <div className="pb-24"></div>
                                 </div>
                             </div>
-                        </div>
-                    )}
-
-                    {activeTab === 'rewards' && (
-                        /* Rewards View */
-                        <div className="h-full flex flex-col bg-[#111b21] pb-safe-area">
-                            {/* O RewardsHub já tem cabeçalho próprio (voltar + título + moedas). */}
-                            <RewardsHub currentUser={currentUser} onClose={() => setActiveTab('home')} onUpdateUser={() => { }} />
                         </div>
                     )}
 
