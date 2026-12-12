@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { UserProfile, UserRole, WalletTransaction, AppSettings, StoreOrder } from '../types';
-import { fetchWalletTransactions, fetchAppSettings, addCoinsToUser, updateUserProfile, fetchStoreOrders, createPaymentRequest, fetchUserProfile, supabase } from '../services/supabaseClient';
+import { fetchWalletTransactions, fetchAppSettings, earnVideoCoin, updateUserProfile, fetchMyStoreOrders, createPaymentRequest, fetchUserProfile, supabase } from '../services/supabaseClient';
 import { AdMobService } from '../services/adMobService';
 import { formatBRL, convertCoinsToBRL } from '../utils/currency';
 import { PixKeyInput } from './PixKeyInput';
@@ -96,11 +96,11 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({ currentUser, onClose
         setLoading(true);
         const [txs, ords, s] = await Promise.all([
             fetchWalletTransactions(currentUser.id),
-            fetchStoreOrders(),
+            fetchMyStoreOrders(),
             fetchAppSettings()
         ]);
         setTransactions(txs);
-        setOrders(ords.filter(o => o.user_id === currentUser.id));
+        setOrders(ords);
         setSettings(s);
         const refreshed = await fetchUserProfile(currentUser.id);
         if (refreshed) {
@@ -210,16 +210,16 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({ currentUser, onClose
 
             if (success) {
                 try {
-                    const result = await addCoinsToUser(currentUser.id, 1, 'Vídeo Premiado');
-                    
-                    // Sucesso total OU sucesso parcial (histórico falhou mas saldo foi)
-                    // A função addCoinsToUser retorna { success: true } mesmo se o histórico falhar
+                    // Intervalo e limite diário são conferidos no banco.
+                    const result = await earnVideoCoin();
+
                     if (result.success) {
                         if (window.Android?.showToast) window.Android.showToast("Parabéns! Você ganhou 1 moeda.");
-                        
-                        // 1. Atualização Otimista (Visual Imediato)
-                        const currentCoins = typeof userCoins === 'number' ? userCoins : 0;
-                        const newBalance = currentCoins + 1;
+
+                        // 1. Saldo devolvido pelo banco (visual imediato)
+                        const newBalance = typeof result.coins === 'number'
+                            ? result.coins
+                            : (typeof userCoins === 'number' ? userCoins : 0) + 1;
                         setUserCoins(newBalance);
                         
                         // 2. Persistência Local (Cache)
@@ -250,9 +250,16 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({ currentUser, onClose
                             setCooldownMs(remain);
                         } catch {}
                     } else {
-                        // Erro explícito do backend (ex: tabela não existe)
+                        // Recusado pelo banco (intervalo, limite diário, sessão) ou erro
                         console.error("Erro backend:", result.message);
-                        alert("Erro ao salvar moeda: " + (result.message || "Tente novamente."));
+                        if (result.waitSeconds) {
+                            try {
+                                localStorage.setItem(`reward_last_ts:${currentUser.id}`,
+                                    String(Date.now() - (10 * 60 - result.waitSeconds) * 1000));
+                            } catch {}
+                            setCooldownMs(result.waitSeconds * 1000);
+                        }
+                        alert(result.message || "Erro ao salvar moeda. Tente novamente.");
                     }
                 } catch (creditError) {
                     console.error("Erro fatal ao creditar:", creditError);

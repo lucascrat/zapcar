@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Ride, UserProfile, PayerFormData, CardFormData, PixPaymentResponse } from '../types';
-import { supabase } from '../services/supabaseClient';
+import { supabase, fetchAppSettings, payRideWithCoins } from '../services/supabaseClient';
 import { createRidePixPayment, createRideCardPayment, getPaymentStatus, checkPaymentByReference } from '../services/paymentService'; // Import new services
 
 interface RidePaymentModalProps {
@@ -47,15 +47,41 @@ export const RidePaymentModal: React.FC<RidePaymentModalProps> = ({ ride, curren
     // Polling Ref
     const pollingInterval = useRef<any>(null);
 
-    // Calculated Values
+    // Valor da moeda vem da configuração do admin (app_settings.coin_value_brl).
+    // Antes era fixo em R$ 0,50 aqui, 10x o valor configurado (R$ 0,05).
+    const [coinValue, setCoinValue] = useState(0);
+    useEffect(() => {
+        fetchAppSettings()
+            .then(s => setCoinValue(Number((s as any)?.coin_value_brl) || 0))
+            .catch(() => setCoinValue(0));
+    }, []);
+
+    // Resultado do débito de moedas, calculado pelo banco (fonte da verdade).
+    const [coinPayment, setCoinPayment] = useState<{ discount: number; coinsUsed: number; remaining: number } | null>(null);
+
+    // Tela reaberta depois de já ter pago parte com moedas: recupera o débito
+    // (a RPC devolve o mesmo resultado sem cobrar de novo), para não mostrar o
+    // preço cheio e cobrar o cliente duas vezes.
+    useEffect(() => {
+        if (Number((ride as any).coins_used || 0) > 0) {
+            payRideWithCoins(ride.id, 0).then(res => {
+                if (res.success) {
+                    setUseCoins(true);
+                    setCoinPayment({ discount: res.discount ?? 0, coinsUsed: res.coinsUsed ?? 0, remaining: res.remaining ?? 0 });
+                }
+            });
+        }
+    }, [ride.id]);
+
+    // Calculated Values (estimativa para a tela; o banco recalcula ao debitar)
     const ridePrice = ride.estimated_price || 0;
     const userCoins = currentUser.wallet_coins || 0;
-    const COIN_VALUE = 0.50; // Assumption based on previous logic, adjust if needed
+    const COIN_VALUE = coinValue;
 
-    const maxDiscount = useCoins ? Math.min(ridePrice, userCoins * COIN_VALUE) : 0;
-    const coinsToUse = useCoins ? Math.ceil(maxDiscount / COIN_VALUE) : 0;
-    const finalCashAmount = Math.max(0, ridePrice - maxDiscount);
-    const isFullCoinPayment = finalCashAmount === 0;
+    const estimatedDiscount = useCoins && COIN_VALUE > 0 ? Math.min(ridePrice, userCoins * COIN_VALUE) : 0;
+    const maxDiscount = coinPayment ? coinPayment.discount : estimatedDiscount;
+    const finalCashAmount = coinPayment ? coinPayment.remaining : Math.max(0, ridePrice - maxDiscount);
+    const isFullCoinPayment = finalCashAmount <= 0;
 
     // Monitor ride status changes (e.g. driver confirmed)
     useEffect(() => {
@@ -108,10 +134,27 @@ export const RidePaymentModal: React.FC<RidePaymentModalProps> = ({ ride, curren
         }, 5000);
     };
 
-    const handleInitialConfirm = () => {
-        if (isFullCoinPayment || selectedMethod === 'cash') {
+    const handleInitialConfirm = async () => {
+        let remaining = finalCashAmount;
+
+        // As moedas são debitadas ANTES de gerar o PIX/cartão do restante: assim o
+        // valor cobrado já é o que sobrou de verdade depois do débito no banco.
+        if (useCoins && !coinPayment && userCoins > 0) {
+            setLoading(true);
+            const res = await payRideWithCoins(ride.id, userCoins);
+            setLoading(false);
+            if (!res.success) {
+                alert(res.message || 'Não foi possível usar as moedas.');
+                return;
+            }
+            const paid = { discount: res.discount ?? 0, coinsUsed: res.coinsUsed ?? 0, remaining: res.remaining ?? 0 };
+            setCoinPayment(paid);
+            remaining = paid.remaining;
+        }
+
+        if (remaining <= 0 || selectedMethod === 'cash') {
             // Se for dinheiro ou 100% moedas, finaliza direto (notifica motorista no caso de dinheiro)
-            finalizePaymentProcess(false);
+            finalizePaymentProcess(false, remaining);
         } else {
             // Se for PIX ou Cartão e tem valor a pagar, vai para o form
             setStep('data');
@@ -160,23 +203,16 @@ export const RidePaymentModal: React.FC<RidePaymentModalProps> = ({ ride, curren
         }
     };
 
-    const finalizePaymentProcess = async (isDigitalPayment: boolean) => {
+    const finalizePaymentProcess = async (isDigitalPayment: boolean, amountDue: number = finalCashAmount) => {
         if (pollingInterval.current) clearInterval(pollingInterval.current);
         setLoading(true);
 
         try {
-            // 1. Process Coins if used
-            if (coinsToUse > 0) {
-                await supabase.rpc('pay_ride_with_coins', {
-                    p_ride_id: ride.id,
-                    p_client_id: currentUser.id,
-                    p_driver_id: ride.driver_id,
-                    p_coins_amount: coinsToUse,
-                    p_discount_value: maxDiscount
-                });
-            }
+            // Moedas (se usadas) já foram debitadas em handleInitialConfirm.
+            const isFullCoinPayment = amountDue <= 0;
+            const finalCashAmount = Math.max(0, amountDue);
 
-            // 2. Update Ride Status
+            // Update Ride Status
             // Se foi pagamento digital (PIX/Cartão) aprovado, marcamos como PROCESSED/COMPLETED.
             // Se foi Dinheiro, marcamos como waiting driver confirm? 
             // - A logica anterior era: Se Cash, apenas fecha modal? Não, notificava motorista.
@@ -233,7 +269,7 @@ export const RidePaymentModal: React.FC<RidePaymentModalProps> = ({ ride, curren
 
             {userCoins > 0 && (
                 <div className={`p-4 rounded-xl border transition cursor-pointer ${useCoins ? 'bg-yellow-500/20 border-yellow-500' : 'bg-white/5 border-white/5'}`}
-                    onClick={() => setUseCoins(!useCoins)}
+                    onClick={() => { if (!coinPayment && COIN_VALUE > 0) setUseCoins(!useCoins); }}
                 >
                     <div className="flex items-center gap-3">
                         <div className={`w-5 h-5 rounded border flex items-center justify-center ${useCoins ? 'bg-yellow-500 border-yellow-500' : 'border-gray-500'}`}>

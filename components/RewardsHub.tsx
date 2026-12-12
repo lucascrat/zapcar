@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { UserProfile, UserRole, WalletTransaction, AppSettings, StoreProduct, StoreOrder, PayerFormData, PixPaymentResponse, CardFormData } from '../types';
-import { fetchWalletTransactions, fetchAppSettings, addCoinsToUser, fetchStoreProducts, purchaseStoreProduct, fetchStoreOrders, fetchUserProfile, updateUserProfile, createPaymentRequest } from '../services/supabaseClient';
+import { fetchWalletTransactions, fetchAppSettings, earnVideoCoin, fetchStoreProducts, purchaseStoreProduct, fetchMyStoreOrders, fetchUserProfile, updateUserProfile, createPaymentRequest } from '../services/supabaseClient';
 import { createProductPixPayment, createProductCardPayment, getPaymentStatus, checkPaymentByReference } from '../services/paymentService';
 import { AdMobService } from '../services/adMobService';
 import { BingoUserView } from './BingoUserView';
@@ -137,10 +137,10 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
         setLoading(true);
         const [txs, ords] = await Promise.all([
             fetchWalletTransactions(currentUser.id),
-            fetchStoreOrders()
+            fetchMyStoreOrders()
         ]);
         setTransactions(txs);
-        setOrders(ords.filter(o => o.user_id === currentUser.id));
+        setOrders(ords);
         setLoading(false);
     };
 
@@ -171,7 +171,8 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
         try {
             const success = await AdMobService.showRewardVideo();
             if (success) {
-                const result = await addCoinsToUser(currentUser.id, 1, 'Vídeo Premiado');
+                // Intervalo e limite diário são conferidos no banco.
+                const result = await earnVideoCoin();
                 if (result.success) {
                     if (window.Android?.showToast) window.Android.showToast("Parabéns! Você ganhou 1 moeda.");
                     const refreshed = await fetchUserProfile(currentUser.id);
@@ -179,14 +180,20 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                         if (onUpdateUser) onUpdateUser(refreshed);
                         try { localStorage.setItem('chegoja_user', JSON.stringify(refreshed)); } catch {}
                     } else if (onUpdateUser) {
-                        onUpdateUser({ ...currentUser, wallet_coins: (currentUser.wallet_coins || 0) + 1 } as UserProfile);
+                        onUpdateUser({ ...currentUser, wallet_coins: result.coins ?? (currentUser.wallet_coins || 0) + 1 } as UserProfile);
                     }
                     if (activeTab === 'wallet') loadWalletData();
                     try {
                         localStorage.setItem(`reward_last_ts:${currentUser.id}`, String(Date.now()));
                     } catch {}
                 } else {
-                    alert("Recebemos seu término de vídeo, mas houve erro ao creditar as moedas: " + (result.message || "Tente novamente em alguns segundos."));
+                    if (result.waitSeconds) {
+                        try {
+                            localStorage.setItem(`reward_last_ts:${currentUser.id}`,
+                                String(Date.now() - (10 * 60 - result.waitSeconds) * 1000));
+                        } catch {}
+                    }
+                    alert(result.message || "Houve erro ao creditar a moeda. Tente novamente em alguns segundos.");
                 }
             } else {
                 alert("Não conseguimos exibir o anúncio premiado agora. Tente novamente mais tarde.");

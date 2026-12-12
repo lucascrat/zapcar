@@ -41,9 +41,12 @@ import {
   acceptRide, // Import accept
   updateRideStatus, // Import update status
   fetchActiveRide, // Import fetch active
-  updateDriverBalanceForCoupon,
   supabase, // Import supabase
-  fetchAdminContact
+  fetchAdminContact,
+  getSessionToken,
+  isOwnSessionUser,
+  endSession,
+  SESSION_EXPIRED_EVENT
 } from './services/supabaseClient';
 import { acceptRideSequential, rejectRideSequential, checkNotificationTimeouts } from './services/sequentialNotifications';
 import { activatePlan, checkSubscriptionStatus } from './services/paymentService';
@@ -687,6 +690,16 @@ export default function App() {
     if (savedUser) {
       try {
         const user = JSON.parse(savedUser);
+
+        // Cliente/motorista sem token de sessão (login feito antes desta versão)
+        // não conseguiria sacar, ganhar moedas nem comprar: pede login de novo.
+        if (user?.role !== UserRole.ADMIN && (!getSessionToken() || !isOwnSessionUser(user?.id))) {
+          console.warn("Sessão antiga sem token. Pedindo novo login.");
+          localStorage.removeItem('chegoja_user');
+          endSession();
+          return;
+        }
+
         console.log("Login automático via memória do aparelho:", user.username);
 
         // --- VERIFICAÇÃO DE BANCO NOVO ---
@@ -1231,12 +1244,30 @@ export default function App() {
 
   const handleLogout = () => {
     supabase.auth.signOut().catch(console.warn);
+    endSession();
     localStorage.removeItem('chegoja_user');
     setCurrentUser(null);
     setContactList([]);
     setMessages([]);
     setActiveContact(null);
   };
+
+  // Sessão vencida/inválida numa operação de carteira -> volta para o login.
+  // (Admin não usa essa sessão; ele entra pelo Supabase Auth.)
+  const handleLogoutRef = useRef(handleLogout);
+  handleLogoutRef.current = handleLogout;
+  useEffect(() => {
+    const onExpired = () => {
+      const saved = localStorage.getItem('chegoja_user');
+      let role: string | undefined;
+      try { role = saved ? JSON.parse(saved)?.role : undefined; } catch { /* ignora */ }
+      if (role === UserRole.ADMIN) return;
+      alert('Sua sessão expirou. Entre novamente no app.');
+      handleLogoutRef.current();
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
 
   const handleContactSelect = (contact: UserProfile) => {
     if (currentUser?.role === UserRole.ADMIN) return;
@@ -1447,10 +1478,10 @@ export default function App() {
                   // Finished -> Keep open to show Success Screen
                   // Se finalizar com cupom, creditar motorista
                   if (activeRide.coupon_id) {
+                    // Bônus de cupom é lançado pela central (ajuste manual no painel).
                     const discount = activeRide.discount_amount || 0;
                     if (discount > 0) {
-                      await updateDriverBalanceForCoupon(currentUser.id, discount, activeRide.id);
-                      alert(`Bônus de R$ ${discount.toFixed(2)} creditado em sua carteira!`);
+                      alert(`Corrida com cupom: o bônus de R$ ${discount.toFixed(2)} será lançado na sua carteira pela central.`);
                     }
                   }
                   // Update local state to show 'Success' UI in DriverRideScreen

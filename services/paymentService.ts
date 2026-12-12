@@ -1,5 +1,5 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
-import { supabase, fetchDriverPlans } from './supabaseClient';
+import { activatePaidPlan } from './supabaseClient';
 import { UserProfile, PayerFormData, PixPaymentResponse, StoreProduct, CardFormData } from '../types';
 import { validateCPF } from '../utils/validateCPF';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../constants';
@@ -434,55 +434,19 @@ export const getPaymentStatus = async (paymentId: string | number): Promise<stri
     }
 };
 
-export const activatePlan = async (userId: string, planId: string): Promise<boolean> => {
-    const plans = await fetchDriverPlans();
-    const plan = plans.find(p => p.id === planId);
-    if (!plan) return false;
-
-    const now = new Date();
-
-    const { data: user, error: fetchError } = await supabase.from('profiles').select('subscription_expires_at').eq('id', userId).single();
-
-    if (fetchError) {
-        if (fetchError.code === '42703') {
-            console.error("CRITICAL DB ERROR: Column 'subscription_expires_at' missing.", fetchError);
-        } else {
-            console.error("Erro ao buscar perfil para ativar plano:", JSON.stringify(fetchError));
-        }
-        return false;
+/**
+ * Ativa o plano depois do pagamento. Quem decide é o banco (activate_paid_plan):
+ * só ativa com um pagamento aprovado na Efí para esse plano e motorista, no
+ * valor do plano e ainda não usado. Antes o app gravava a data de vencimento
+ * direto - bastava abrir ?status=approved&plan_id=... para ganhar o plano.
+ * O userId é ignorado (o motorista vem da sessão).
+ */
+export const activatePlan = async (_userId: string, planId: string): Promise<boolean> => {
+    const res = await activatePaidPlan(planId);
+    if (!res.success) {
+        console.error("[activatePlan] não ativado:", res.message);
     }
-
-    let baseDate = now;
-    if (user && user.subscription_expires_at) {
-        const currentExpire = new Date(user.subscription_expires_at);
-        // Se a assinatura ainda é válida, soma dias ao final dela
-        if (currentExpire > now) {
-            baseDate = currentExpire;
-        }
-    }
-
-    const newExpire = new Date(baseDate);
-    newExpire.setDate(newExpire.getDate() + plan.days);
-
-    const { error } = await supabase
-        .from('profiles')
-        .update({ subscription_expires_at: newExpire.toISOString() })
-        .eq('id', userId);
-
-    if (error) {
-        console.error("Erro ao ativar plano (Update):", error.message || JSON.stringify(error));
-        return false;
-    }
-
-    // --- REGISTRAR TRANSAÇÃO FINANCEIRA PARA O ADMIN ---
-    await supabase.from('wallet_transactions').insert({
-        user_id: userId,
-        type: 'purchase',
-        amount_money: plan.price,
-        description: `Assinatura: Plano ${plan.title}`
-    });
-
-    return true;
+    return res.success;
 };
 
 export const checkSubscriptionStatus = (expiresAt?: string): { isValid: boolean, daysLeft: number } => {
