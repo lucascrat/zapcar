@@ -711,7 +711,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                             </div>
 
                             {/* Wallet Balance in Sidebar */}
-                            <div className="bg-gradient-to-r from-brand-500 to-brand-600 p-4 rounded-2xl shadow-lg shadow-brand-900/20 active:scale-95 transition-transform" onClick={() => { setActiveTab('wallet'); setIsMenuOpen(false); }}>
+                            <div className="bg-gradient-to-r from-brand-500 to-brand-600 p-4 rounded-2xl shadow-lg shadow-brand-900/20 active:scale-95 transition-transform" onClick={() => { setIsMenuOpen(false); if (onOpenWallet) onOpenWallet(); else setActiveTab('wallet'); }}>
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-2">
                                         <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
@@ -739,7 +739,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                             <MenuItem icon="person" label="Perfil" active={activeTab === 'profile'} onClick={() => { setActiveTab('profile'); setIsMenuOpen(false); }} />
                             {/* <MenuItem icon="people" label="Motoristas" active={activeTab === 'drivers'} onClick={() => { setActiveTab('drivers'); setIsMenuOpen(false); }} /> */}
                             <MenuItem icon="casino" label="Bingo" onClick={() => { onOpenBingo(); setIsMenuOpen(false); }} />
-                            <MenuItem icon="account_balance_wallet" label="Carteira" active={activeTab === 'wallet'} onClick={() => { setActiveTab('wallet'); setIsMenuOpen(false); }} />
+                            <MenuItem icon="account_balance_wallet" label="Carteira" active={activeTab === 'wallet'} onClick={() => { setIsMenuOpen(false); if (onOpenWallet) onOpenWallet(); else setActiveTab('wallet'); }} />
                             <div className="h-px bg-white/5 my-3 mx-4"></div>
                             <MenuItem icon="support_agent" label="Suporte" badge={unreadSupportCount} onClick={openSupportChat} />
                         </div>
@@ -1428,7 +1428,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                             </p>
                                             <p className="text-gray-600 text-[10px]">
                                                 {paymentMethod === 'coins'
-                                                    ? `Saldo: ${currentUser.wallet_coins || 0} moedas • Toque para trocar`
+                                                    ? `Saldo: ${coinsLabel(currentUser.wallet_coins)} • Toque para trocar`
                                                     : 'Forma de pagamento • Toque para trocar'}
                                             </p>
                                         </div>
@@ -1710,7 +1710,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                         R$ {brl(((currentUser.financial_balance || 0) + ((currentUser.wallet_coins || 0) * (settings?.coin_value_brl || 0))))}
                                     </h3>
                                     <div className="mt-6 flex flex-col gap-4 items-center">
-                                        <div className="bg-black/20 px-4 py-2 rounded-full"><span className="text-white font-bold">{currentUser.wallet_coins || 0} Moedas</span></div>
+                                        <div className="bg-black/20 px-4 py-2 rounded-full"><span className="text-white font-bold">{coinsLabel(currentUser.wallet_coins)}</span></div>
                                         <button
                                             onClick={onOpenWallet}
                                             className="bg-white text-[#00a884] px-6 py-3 rounded-full font-black text-xs uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-lg flex items-center gap-2"
