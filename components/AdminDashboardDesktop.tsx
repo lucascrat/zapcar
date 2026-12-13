@@ -115,23 +115,31 @@ const AdminDashboardContent: React.FC<AdminDashboardDesktopProps> = ({
         // tempo em segundo plano, resubscreve sozinho (CHANNEL_ERROR/TIMED_OUT/
         // CLOSED) em vez de ficar travado silenciosamente até um F5 manual.
         let subscription: ReturnType<typeof supabase.channel>;
+        let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+        let disposed = false;
         const connectDriversRealtime = () => {
-            subscription = supabase
-                .channel('admin_realtime')
+            // removeChannel dispara CLOSED no próprio callback: sem esta marca ele
+            // se chamava sem parar (RangeError: Maximum call stack size exceeded).
+            let dropped = false;
+            const channel = supabase
+                .channel(`admin_realtime_${Date.now()}`)
                 .on('postgres_changes', {
                     event: '*',
                     schema: 'chegoja',
                     table: 'profiles'
                 }, () => {
                     loadDrivers(true);
-                })
-                .subscribe((status) => {
-                    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-                        console.warn('[AdminDashboard] Realtime de motoristas caiu (' + status + '), reconectando em 3s...');
-                        supabase.removeChannel(subscription);
-                        setTimeout(connectDriversRealtime, 3000);
-                    }
                 });
+            subscription = channel;
+            channel.subscribe((status) => {
+                if (disposed || dropped) return;
+                if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                    dropped = true;
+                    console.warn('[AdminDashboard] Realtime de motoristas caiu (' + status + '), reconectando em 3s...');
+                    setTimeout(() => supabase.removeChannel(channel), 0);
+                    reconnectTimer = setTimeout(connectDriversRealtime, 3000);
+                }
+            });
         };
         connectDriversRealtime();
 
@@ -171,6 +179,8 @@ const AdminDashboardContent: React.FC<AdminDashboardDesktopProps> = ({
             .subscribe();
 
         return () => {
+            disposed = true;
+            clearTimeout(reconnectTimer);
             clearInterval(pollInterval);
             supabase.removeChannel(subscription);
             messagesSubscription.unsubscribe();
