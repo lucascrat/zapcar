@@ -49,6 +49,7 @@ import {
 } from './services/supabaseClient';
 import { acceptRideSequential, rejectRideSequential } from './services/sequentialNotifications';
 import { isNativeApp, startDriverBackgroundTracking, stopDriverBackgroundTracking, sendDriverLocationNative } from './services/nativeLocation';
+import { distanceKm, DISPATCH_RADIUS_KM } from './utils/geo';
 import { activatePlan, checkSubscriptionStatus } from './services/paymentService';
 import { UserProfile, UserRole, DriverStatus, Message, BroadcastMessage, Ride, AppSettings } from './types';
 import { APP_NAME } from './constants';
@@ -102,6 +103,15 @@ export default function App() {
   const activeRideRef = useRef<Ride | null>(null);
   const incomingRideRef = useRef<Ride | null>(null);
   const rejectedRidesRef = useRef<Set<string>>(new Set()); // IDs de corridas rejeitadas
+  // Última posição conhecida deste aparelho (para o motorista só receber
+  // corridas da Central perto dele, e não de outras cidades).
+  const myPosRef = useRef<{ lat: number; lng: number } | null>(null);
+  const isRideNearMe = (ride: { origin_lat?: number | null; origin_lng?: number | null }) => {
+    const me = myPosRef.current || (currentUser?.lat && currentUser?.lng ? { lat: currentUser.lat, lng: currentUser.lng } : null);
+    // Sem posição do motorista ou da corrida não dá para filtrar: mostra.
+    if (!me || ride.origin_lat == null || ride.origin_lng == null) return true;
+    return distanceKm(me.lat, me.lng, ride.origin_lat, ride.origin_lng) <= DISPATCH_RADIUS_KM;
+  };
   const isProcessingRideAction = useRef<boolean>(false); // Flag para prevenir múltiplas ações simultâneas
 
   // Sincronizar REFS com States e Monitorar Integridade
@@ -168,8 +178,8 @@ export default function App() {
           if (!ride && currentUser.role === UserRole.DRIVER && currentUser.is_approved) {
 
 
-            // Passar undefined para vehicleType para pegar qualquer um por enquanto (DEBUG)
-            ride = await fetchOpenBroadcastRide(undefined);
+            // Corrida da Central aberta, do tipo do veículo e perto do motorista.
+            ride = await fetchOpenBroadcastRide(currentUser.vehicle_type || undefined, isRideNearMe);
 
             if (ride) {
               console.log('[DEBUG] Broadcast ride found in init:', ride.id);
@@ -341,6 +351,13 @@ export default function App() {
           // NOVO: Filtrar por tipo de veículo (Moto não recebe carro, Carro não recebe moto)
           // EXCEÇÃO: Se for uma corrida direcionada (ride.driver_id === currentUser.id), permitir mesmo se o tipo for diferente (Admin Override)
           const isDirectedToMe = ride.driver_id === currentUser.id;
+
+          // Corrida da Central "para todos": só toca para quem está perto da
+          // partida (antes tocava em motoristas de qualquer cidade).
+          if (!isDirectedToMe && ride.is_broadcast && !isRideNearMe(ride)) {
+            console.log(`[Realtime] Corrida ${ride.id} ignorada (fora do raio de ${DISPATCH_RADIUS_KM} km)`);
+            return;
+          }
 
           if (!isDirectedToMe && ride.vehicle_type && currentUser.vehicle_type && ride.vehicle_type !== currentUser.vehicle_type) {
             console.log(`[Realtime] Corrida ignorada (Tipo incompatível: ${ride.vehicle_type} vs ${currentUser.vehicle_type})`);
@@ -1114,6 +1131,7 @@ export default function App() {
       watchId = navigator.geolocation.watchPosition(
         (position) => {
           const { latitude, longitude } = position.coords;
+          myPosRef.current = { lat: latitude, lng: longitude };
           const now = Date.now();
 
           // Throttle: Só envia pro banco a cada 10 segundos
@@ -1159,6 +1177,7 @@ export default function App() {
     const driverId = currentUser!.id;
     let lastSent = 0;
     startDriverBackgroundTracking((lat, lng) => {
+      myPosRef.current = { lat, lng };
       const now = Date.now();
       if (now - lastSent < 8000) return; // no máximo a cada ~8 s
       lastSent = now;

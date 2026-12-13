@@ -15,7 +15,7 @@ interface TaximeterProps {
 export const Taximeter: React.FC<TaximeterProps> = ({ currentUser, onClose }) => {
   const [isRunning, setIsRunning] = useState(false);
   const [settings, setSettings] = useState<AppSettings | null>(null);
-  const { categories: vehicleCategories } = useVehicleCategories();
+  const { categories: vehicleCategories, categoryAt } = useVehicleCategories();
 
   const [elapsedTime, setElapsedTime] = useState(0); // Seconds
   const [distance, setDistance] = useState(0); // Kilometers
@@ -85,7 +85,7 @@ export const Taximeter: React.FC<TaximeterProps> = ({ currentUser, onClose }) =>
   // campos corretos e sem ambiguidade de VehicleCategory.
   useEffect(() => {
     if (!settings) return;
-    const category = vehicleCategories.find(c => c.slug === (currentUser.vehicle_type || 'car'));
+    const category = categoryAt(currentUser.vehicle_type || 'car', currentUser.lat, currentUser.lng);
     if (!category) return;
 
     const timeInMin = elapsedTime / 60;
@@ -96,7 +96,7 @@ export const Taximeter: React.FC<TaximeterProps> = ({ currentUser, onClose }) =>
       dawnEndTime: settings.dawn_end_time,
     });
     setFare(price);
-  }, [elapsedTime, distance, settings, currentUser.vehicle_type, vehicleCategories]);
+  }, [elapsedTime, distance, settings, currentUser.vehicle_type, vehicleCategories, categoryAt]);
 
   const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
     const R = 6371; // km

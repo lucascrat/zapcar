@@ -287,7 +287,7 @@ export interface Ride {
 }
 
 // Tipo para as abas do Painel Admin
-export type AdminTab = 'overview' | 'clients' | 'details' | 'map' | 'history' | 'settings' | 'chat' | 'bingo' | 'approvals' | 'notifications' | 'plans' | 'banners' | 'coupons' | 'central' | 'wallets' | 'store' | 'drivers' | 'rides' | 'taximeter' | 'bot' | 'rewards' | 'support' | 'performance' | 'categories';
+export type AdminTab = 'overview' | 'clients' | 'details' | 'map' | 'history' | 'settings' | 'chat' | 'bingo' | 'approvals' | 'notifications' | 'plans' | 'banners' | 'coupons' | 'central' | 'wallets' | 'store' | 'drivers' | 'rides' | 'taximeter' | 'bot' | 'rewards' | 'support' | 'performance' | 'categories' | 'city_pricing';
 
 // Categoria de veículo cadastrável pelo admin (chegoja.vehicle_categories) -
 // substitui o antigo par fixo car/motorcycle. Cada faixa de horário (padrão/
@@ -319,6 +319,33 @@ export interface VehicleCategory {
   dawn_price_min_fare?: number | null;
   dawn_price_per_minute?: number | null;
 
+  created_at?: string;
+  updated_at?: string;
+}
+
+// Preços de uma categoria numa cidade (chegoja.city_pricing). Campo vazio =
+// usa o preço padrão da categoria.
+export interface CityPricing {
+  id: string;
+  city_name: string;
+  center_lat: number;
+  center_lng: number;
+  radius_km: number;
+  category_slug: string;
+  base_price?: number | null;
+  price_km?: number | null;
+  price_min_fare?: number | null;
+  price_per_minute?: number | null;
+  start_distance_limit?: number | null;
+  night_base_price?: number | null;
+  night_price_km?: number | null;
+  night_price_min_fare?: number | null;
+  night_price_per_minute?: number | null;
+  dawn_base_price?: number | null;
+  dawn_price_km?: number | null;
+  dawn_price_min_fare?: number | null;
+  dawn_price_per_minute?: number | null;
+  is_active: boolean;
   created_at?: string;
   updated_at?: string;
 }

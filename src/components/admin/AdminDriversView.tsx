@@ -2,7 +2,8 @@
  * AdminDriversView - View de motoristas para desktop
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { cleanCityName, cityKey } from '../../../utils/geo';
 import { UserProfile, DriverStatus } from '../../../types';
 import { checkSubscriptionStatus } from '../../../services/paymentService';
 import { useBreakpoint } from '../../hooks/useMediaQuery';
@@ -89,7 +90,24 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
     const [newPass, setNewPass] = useState('');
     const [pixKeyValid, setPixKeyValid] = useState(true);
 
+    // Cidade do motorista: a que ele escolheu para trabalhar ou, sem ela, a do endereço.
+    const driverCity = (d: UserProfile) => cleanCityName(d.work_city || d.address_city);
+    const [cityFilter, setCityFilter] = useState('');
+    const cityOptions = useMemo(() => {
+        const map = new Map<string, { name: string; count: number }>();
+        for (const d of drivers) {
+            const name = driverCity(d);
+            const k = name ? cityKey(name) : '';
+            const cur = map.get(k) || { name: name || 'Sem cidade', count: 0 };
+            cur.count++;
+            map.set(k, cur);
+        }
+        return [...map.entries()].sort((a, b) => b[1].count - a[1].count);
+    }, [drivers]);
+
     const filteredDrivers = drivers.filter(driver => {
+        if (cityFilter && cityKey(driverCity(driver)) !== (cityFilter === '__none' ? '' : cityFilter)) return false;
+
         // Filter by search
         if (searchTerm) {
             const query = searchTerm.toLowerCase();
@@ -425,6 +443,18 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                         <h3 className="admin-card-title">
                             Motoristas ({filteredDrivers.length})
                         </h3>
+                        <select
+                            className="admin-form-input"
+                            style={{ maxWidth: 220, marginLeft: 'auto', marginRight: 12 }}
+                            value={cityFilter}
+                            onChange={(e) => setCityFilter(e.target.value)}
+                            title="Filtrar por cidade"
+                        >
+                            <option value="">Todas as cidades</option>
+                            {cityOptions.map(([k, c]) => (
+                                <option key={k || '__none'} value={k || '__none'}>{c.name} ({c.count})</option>
+                            ))}
+                        </select>
                         <div className="admin-tabs" style={{ marginBottom: 0, maxWidth: '360px' }}>
                             <button
                                 type="button"
@@ -492,7 +522,7 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                                                 )}
                                                 <div className="admin-driver-info">
                                                     <p className="admin-driver-name">{driver.username}</p>
-                                                    <p className="admin-driver-vehicle">{driver.phone || 'Sem telefone'}</p>
+                                                    <p className="admin-driver-vehicle">{driver.phone || 'Sem telefone'}{driverCity(driver) ? ` · ${driverCity(driver)}` : ''}</p>
                                                 </div>
                                             </div>
                                             <div className="admin-mobile-card-badges">
@@ -576,7 +606,7 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                                                         )}
                                                         <div className="admin-driver-info">
                                                             <p className="admin-driver-name">{driver.username}</p>
-                                                            <p className="admin-driver-vehicle">{driver.phone || 'Sem telefone'}</p>
+                                                            <p className="admin-driver-vehicle">{driver.phone || 'Sem telefone'}{driverCity(driver) ? ` · ${driverCity(driver)}` : ''}</p>
                                                         </div>
                                                     </div>
                                                 </td>

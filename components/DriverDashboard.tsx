@@ -34,7 +34,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
     onUpdateUser
 }) => {
     const [settings, setSettings] = useState<AppSettings | null>(null);
-    const { categories: vehicleCategories } = useVehicleCategories();
+    const { categories: vehicleCategories, categoryAt } = useVehicleCategories();
     const [showMenu, setShowMenu] = useState(false);
     const [showChat, setShowChat] = useState(false);
     const [showHistory, setShowHistory] = useState(false);
@@ -268,7 +268,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
     // em Taximeter.tsx sobre o bug que essa troca corrige).
     useEffect(() => {
         if (!settings) return;
-        const category = vehicleCategories.find(c => c.slug === (currentUser.vehicle_type || 'car'));
+        const category = categoryAt(currentUser.vehicle_type || 'car', currentUser.lat, currentUser.lng);
         if (!category) return;
 
         const timeInMin = elapsedTime / 60;
@@ -279,7 +279,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
             dawnEndTime: settings.dawn_end_time,
         });
         setFare(price);
-    }, [elapsedTime, distance, settings, currentUser.vehicle_type, vehicleCategories]);
+    }, [elapsedTime, distance, settings, currentUser.vehicle_type, vehicleCategories, categoryAt]);
 
     const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
         const R = 6371;

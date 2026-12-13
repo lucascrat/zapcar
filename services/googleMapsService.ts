@@ -2,6 +2,8 @@
 import { geocodeForward, getDirections } from './placesService';
 
 interface RouteInfo {
+    startLat?: number;
+    startLng?: number;
     distanceKm: number;
     durationMins: number;
     startAddress: string;
@@ -38,6 +40,8 @@ export const GoogleMapsService = {
                 durationMins: Math.ceil(route.durationSeconds / 60),
                 startAddress: originPoint.address,
                 endAddress: destPoint.address,
+                startLat: originPoint.lat,
+                startLng: originPoint.lng,
             };
         } catch (error) {
             console.error("Maps Fetch Error:", error);

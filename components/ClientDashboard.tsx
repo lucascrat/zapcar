@@ -78,7 +78,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
 }) => {
     const [drivers, setDrivers] = useState<UserProfile[]>([]);
     const [settings, setSettings] = useState<AppSettings | null>(null);
-    const { categories: vehicleCategories } = useVehicleCategories();
+    const { categories: vehicleCategories, categoryAt } = useVehicleCategories();
     const [coupons, setCoupons] = useState<Coupon[]>([]);
     const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
     const [selectedVehicleType, setSelectedVehicleType] = useState<string>('car');
@@ -291,8 +291,9 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     // atualização futura isolada, dado o tamanho da reescrita de UI que isso
     // exige.
     const calculatePrices = (distanceKm: number, timeMin: number) => {
-        const carCategory = vehicleCategories.find(c => c.slug === 'car');
-        const motoCategory = vehicleCategories.find(c => c.slug === 'motorcycle');
+        // Preço da cidade onde a corrida começa (se o admin cadastrou uma).
+        const carCategory = categoryAt('car', userLocation?.lat, userLocation?.lng);
+        const motoCategory = categoryAt('motorcycle', userLocation?.lat, userLocation?.lng);
         if (!carCategory || !motoCategory) return null;
 
         const windows = settings ? {

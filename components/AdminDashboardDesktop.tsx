@@ -24,6 +24,7 @@ import { AdminRewardsView } from '../src/components/admin/AdminRewardsView';
 import { AdminSupportView } from '../src/components/admin/AdminSupportView';
 import { AdminDriverPerformanceView } from '../src/components/admin/AdminDriverPerformanceView';
 import { AdminCategoriesView } from '../src/components/admin/AdminCategoriesView';
+import { AdminCityPricingView } from '../src/components/admin/AdminCityPricingView';
 import { ErrorBoundary } from '../src/components/shared/ErrorBoundary';
 import { ToastProvider, useToast } from '../src/components/shared';
 import { UserProfile, AdminTab, DriverStatus } from '../types';
@@ -300,6 +301,9 @@ const AdminDashboardContent: React.FC<AdminDashboardDesktopProps> = ({
 
             case 'categories':
                 return <AdminCategoriesView />;
+
+            case 'city_pricing':
+                return <AdminCityPricingView />;
 
             case 'central':
                 return <AdminDispatchView />;

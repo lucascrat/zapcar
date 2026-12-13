@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SCHEMA } from '../constants';
-import { Message, UserProfile, UserRole, DriverStatus, AppSettings, BingoSettings, BingoCard, BingoRankingUser, BroadcastMessage, DriverPlan, Ride, Banner, Coupon, StoreProduct, WalletTransaction, StoreOrder, AppPaymentRequest, RewardTier, RewardsConfig, DriverRankingEntry, ChatContact, VehicleCategory } from '../types';
+import { Message, UserProfile, UserRole, DriverStatus, AppSettings, BingoSettings, BingoCard, BingoRankingUser, BroadcastMessage, DriverPlan, Ride, Banner, Coupon, StoreProduct, WalletTransaction, StoreOrder, AppPaymentRequest, RewardTier, RewardsConfig, DriverRankingEntry, ChatContact, VehicleCategory, CityPricing } from '../types';
 import { hashPassword } from '../utils/passwordHash';
 import { sendNotification } from './notificationSender';
 
@@ -1774,7 +1774,10 @@ export const fetchActiveRide = async (userId: string, role: 'client' | 'driver')
   return data as Ride;
 };
 
-export const fetchOpenBroadcastRide = async (vehicleType?: string): Promise<Ride | null> => {
+// Corrida da Central aberta para todos. `accept` filtra (ex.: só as perto do
+// motorista); olha as 20 mais recentes para não perder uma próxima atrás de
+// uma de outra cidade.
+export const fetchOpenBroadcastRide = async (vehicleType?: string, accept?: (r: Ride) => boolean): Promise<Ride | null> => {
   let query = supabase
     .from('rides')
     .select(`*, driver:driver_id(${PROFILE_SAFE_COLUMNS}), client:client_id(${PROFILE_SAFE_COLUMNS})`)
@@ -1782,25 +1785,18 @@ export const fetchOpenBroadcastRide = async (vehicleType?: string): Promise<Ride
     .eq('status', 'searching')
     .eq('is_broadcast', true);
 
-  if (vehicleType) {
-    console.log(`[fetchOpenBroadcastRide] Filtrando por veículo: ${vehicleType}`);
-    query = query.eq('vehicle_type', vehicleType);
-  } else {
-    console.log(`[fetchOpenBroadcastRide] Sem filtro de veículo aplicado.`);
-  }
+  if (vehicleType) query = query.eq('vehicle_type', vehicleType);
 
   const { data, error } = await query
     .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  console.log(`[fetchOpenBroadcastRide] Resultado:`, data ? data.id : 'null', error);
+    .limit(20);
 
   if (error) {
     handleDbError(error, "fetchOpenBroadcastRide");
     return null;
   }
-  return data as Ride;
+  const rides = (data || []) as Ride[];
+  return (accept ? rides.find(accept) : rides[0]) || null;
 };
 
 export const fetchDriverHistory = async (driverId: string, startDate: Date, endDate: Date): Promise<Ride[]> => {
@@ -3065,4 +3061,32 @@ export const findAndAssignNextDriver = async (rideId: string, currentDriverId: s
     console.error("Error in findAndAssignNextDriver:", e);
     return false;
   }
+};
+
+/**
+ * PREÇOS POR CIDADE (chegoja.city_pricing) - leitura pública; gravação só do
+ * admin (RLS com is_admin()).
+ */
+export const fetchCityPricing = async (): Promise<CityPricing[]> => {
+  const { data, error } = await supabase.from('city_pricing').select('*').order('city_name', { ascending: true });
+  if (error) {
+    console.warn('[fetchCityPricing]', error.message);
+    return [];
+  }
+  return (data || []) as CityPricing[];
+};
+
+export const saveCityPricing = async (row: Partial<CityPricing>): Promise<string | null> => {
+  const { id, created_at, updated_at, ...fields } = row as any;
+  const { error } = id
+    ? await supabase.from('city_pricing').update(fields).eq('id', id)
+    : await supabase.from('city_pricing').insert([fields]);
+  if (!error) return null;
+  if (error.code === '23505') return 'Essa cidade já tem preço para essa categoria.';
+  return error.message;
+};
+
+export const deleteCityPricing = async (id: string): Promise<string | null> => {
+  const { error } = await supabase.from('city_pricing').delete().eq('id', id);
+  return error ? error.message : null;
 };

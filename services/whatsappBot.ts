@@ -1,9 +1,9 @@
 
 import { WahaService, WahaMessage } from './wahaService';
 import { parseRideRequest, analyzeAudio } from './geminiService';
-import { fetchOnlineDrivers, fetchAppSettings, fetchVehicleCategories, sendMessage, supabase } from './supabaseClient';
+import { fetchOnlineDrivers, fetchAppSettings, fetchVehicleCategories, fetchCityPricing, sendMessage, supabase } from './supabaseClient';
 import { GoogleMapsService } from './googleMapsService';
-import { calculateCategoryPrice } from './pricing';
+import { calculateCategoryPrice, applyCityPricing } from './pricing';
 import { Message, UserRole, DriverStatus } from '../types';
 
 // Constants
@@ -65,16 +65,17 @@ const formatPhoneToWaha = (phone: string): string => {
 // MINUTO (mesmo erro do Taxímetro) e IGNORAVA completamente a tarifa mínima
 // configurada pelo admin, usando um piso hardcoded (R$ 8/R$ 5) em vez dela -
 // corrida pelo bot podia sair mais barata que o mínimo configurado no painel.
-const calculatePrice = async (distanceKm: number, durationMins: number, vehicleType: string): Promise<number> => {
+const calculatePrice = async (distanceKm: number, durationMins: number, vehicleType: string, originLat?: number, originLng?: number): Promise<number> => {
     try {
         const [settings, categories] = await Promise.all([
             fetchAppSettings(),
             fetchVehicleCategories(),
         ]);
+        const cityPrices = await fetchCityPricing();
         const category = categories.find(c => c.slug === vehicleType) || categories.find(c => c.slug === 'car');
         if (!category) return 10.0; // Fallback - nenhuma categoria cadastrada
 
-        const { price } = calculateCategoryPrice(category, distanceKm, durationMins, new Date(), {
+        const { price } = calculateCategoryPrice(applyCityPricing(category, cityPrices, originLat, originLng), distanceKm, durationMins, new Date(), {
             nightStartTime: settings.night_start_time,
             nightEndTime: settings.night_end_time,
             dawnStartTime: settings.dawn_start_time,
@@ -441,6 +442,8 @@ export const WhatsappBot = {
             await WahaService.sendText(msg.from, "🔎 Só um instante, calculando o valor...");
 
             const route = await GoogleMapsService.calculateRoute(state.origin!, state.destination!);
+            const originLat = route?.startLat;
+            const originLng = route?.startLng;
 
             if (!route) {
                 state.distanceKm = 5;
@@ -452,7 +455,7 @@ export const WhatsappBot = {
                 state.destination = route.endAddress;
             }
 
-            const price = await calculatePrice(state.distanceKm!, state.durationMins!, state.vehicleType!);
+            const price = await calculatePrice(state.distanceKm!, state.durationMins!, state.vehicleType!, originLat, originLng);
             state.estimatedPrice = price;
 
             const msgConfirm = `✅ *Cotação da Corrida*\n\n` +

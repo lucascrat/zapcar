@@ -30,7 +30,7 @@ export const RideCalculator: React.FC<RideCalculatorProps> = ({ currentUser, onC
     const [proximity, setProximity] = useState<[number, number] | undefined>(undefined);
     const [vehicleType, setVehicleType] = useState<string>('car');
     const [settings, setSettings] = useState<AppSettings | null>(null);
-    const { categories: vehicleCategories } = useVehicleCategories();
+    const { categories: vehicleCategories, categoryAt } = useVehicleCategories();
 
     const [result, setResult] = useState<{
         distanceKm: number;
@@ -175,7 +175,7 @@ export const RideCalculator: React.FC<RideCalculatorProps> = ({ currentUser, onC
             // Preço via services/pricing.ts (fonte única - ver comentário no
             // topo daquele arquivo sobre o bug histórico de tarifa mínima/
             // preço por minuto noturno-madrugada que essa troca corrige).
-            const category = vehicleCategories.find(c => c.slug === vehicleType);
+            const category = categoryAt(vehicleType, originPoint.lat, originPoint.lng);
             if (!category) {
                 alert("Categoria de veículo não encontrada.");
                 setLoading(false);
