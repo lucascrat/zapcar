@@ -701,9 +701,10 @@ export default function App() {
         // Se mudamos de banco, o ID no localStorage será inválido no novo banco.
         // Precisamos verificar se este perfil existe de fato.
         fetchUserProfile(user.id).then(dbProfile => {
-          if (!dbProfile) {
-            console.warn("Sessão antiga detectada ou perfil inexistente. Limpando localStorage.");
+          if (!dbProfile || (dbProfile.role as string) === 'deleted') {
+            console.warn("Sessão antiga, perfil inexistente ou conta excluída. Limpando localStorage.");
             localStorage.removeItem('chegoja_user');
+            endSession();
             setCurrentUser(null);
             return;
           }

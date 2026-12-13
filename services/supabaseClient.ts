@@ -80,6 +80,22 @@ export const endSession = async (): Promise<void> => {
   }
 };
 
+/**
+ * Exclui a conta da pessoa logada (exigência do Google Play). O banco recusa
+ * com corrida em andamento, saque pendente ou saldo; apaga os dados pessoais e
+ * mantém só os registros que a lei exige. Ver 20261216_excluir_conta.sql.
+ */
+export const deleteMyAccount = async (confirmWord: string): Promise<{ success: boolean; message: string }> => {
+  try {
+    const data = await rpcWithSession<{ ok?: boolean; message?: string }>('delete_my_account_session', { p_confirm: confirmWord });
+    if (!data?.ok) return { success: false, message: data?.message || 'Não foi possível excluir a conta.' };
+    setSessionToken(null);
+    return { success: true, message: 'Sua conta foi excluída.' };
+  } catch (e: any) {
+    return { success: false, message: e?.message || 'Não foi possível excluir a conta. Tente de novo.' };
+  }
+};
+
 export class SessionExpiredError extends Error {
   constructor(message = 'Sua sessão expirou. Entre novamente no app.') {
     super(message);

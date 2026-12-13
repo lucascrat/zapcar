@@ -8,6 +8,7 @@ import { acceptRideSequential, rejectRideSequential } from '../services/sequenti
 import { AdMobService } from '../services/adMobService';
 import { AppMap } from './AppMap';
 import { ChatWindow } from './ChatWindow';
+import { DeleteAccountModal } from './DeleteAccountModal';
 import { DriverHistory, DriverHistoryTab } from './DriverHistory';
 import { DriverRewardsScreen } from './DriverRewardsScreen';
 import { soundService } from '../services/soundService';
@@ -36,6 +37,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
     const [settings, setSettings] = useState<AppSettings | null>(null);
     const { categories: vehicleCategories, categoryAt } = useVehicleCategories();
     const [showMenu, setShowMenu] = useState(false);
+    const [showDeleteAccount, setShowDeleteAccount] = useState(false);
     const [showChat, setShowChat] = useState(false);
     const [showHistory, setShowHistory] = useState(false);
     const [showRewards, setShowRewards] = useState(false);
@@ -580,8 +582,19 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
                             <span className="material-icons text-lg">logout</span>
                             Sair da conta
                         </button>
+                        <button
+                            onClick={() => { setShowMenu(false); setShowDeleteAccount(true); }}
+                            className="w-full h-9 rounded-xl text-slate-400 font-medium text-xs flex items-center justify-center gap-1 active:bg-slate-50"
+                        >
+                            <span className="material-icons text-sm">delete_forever</span>
+                            Excluir minha conta
+                        </button>
                     </div>
                 </div>
+            )}
+
+            {showDeleteAccount && (
+                <DeleteAccountModal isDriver onClose={() => setShowDeleteAccount(false)} onDeleted={onLogout} />
             )}
 
             {/* Map */}

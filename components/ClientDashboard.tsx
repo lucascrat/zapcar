@@ -12,6 +12,7 @@ import { DriverStories } from './DriverStories';
 import { AppMap } from './AppMap';
 import { RideStatusOverlay } from './RideStatusOverlay';
 import { ChatWindow } from './ChatWindow';
+import { DeleteAccountModal } from './DeleteAccountModal';
 import { sendNotification } from '../services/notificationSender';
 import { geocodeForward, geocodeReverse, getDirections } from '../services/placesService';
 import { soundService } from '../services/soundService';
@@ -95,6 +96,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     // 'ride' = corrida de passageiro | 'delivery' = entrega de pacote (99 Entrega style)
     const [serviceMode, setServiceMode] = useState<'ride' | 'delivery'>('ride');
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [showDeleteAccount, setShowDeleteAccount] = useState(false);
     const [isRefreshingWallet, setIsRefreshingWallet] = useState(false);
     const [sidebarCoins, setSidebarCoins] = useState<number>(currentUser.wallet_coins || 0);
 
@@ -844,6 +846,13 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                 <span className="material-icons text-sm">logout</span>
                                 Sair
                             </button>
+                            <button
+                                onClick={() => { setIsMenuOpen(false); setShowDeleteAccount(true); }}
+                                className="w-full mt-2 py-2 text-gray-400 hover:text-red-400 text-xs font-semibold flex items-center justify-center gap-1"
+                            >
+                                <span className="material-icons text-sm">delete_forever</span>
+                                Excluir minha conta
+                            </button>
                         </div>
 
                         <div className="p-6 border-t border-white/5">
@@ -851,6 +860,10 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                         </div>
                     </div>
                 </>
+            )}
+
+            {showDeleteAccount && (
+                <DeleteAccountModal onClose={() => setShowDeleteAccount(false)} onDeleted={onLogout} />
             )}
 
             {/* ---------------------------------------------------------------------------------- */}
