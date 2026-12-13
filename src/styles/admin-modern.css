@@ -498,3 +498,9 @@
         padding: 0;
     }
 }
+
+/* admin.css (antigo, menu fixo) também dá margin-left: 280px ao conteúdo; com o
+   menu no fluxo, isso criava um vão e cortava as tabelas. */
+.admin-layout > .admin-main {
+    margin-left: 0;
+}

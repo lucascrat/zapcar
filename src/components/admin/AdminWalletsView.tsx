@@ -185,9 +185,9 @@ export const AdminWalletsView: React.FC = () => {
                 </Card>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 2xl:grid-cols-3 gap-6">
                 {/* Withdrawal Requests */}
-                <div className="lg:col-span-2 space-y-4">
+                <div className="2xl:col-span-2 space-y-4">
                     <Card>
                         <div className="admin-card-header flex items-center justify-between">
                             <h3 className="admin-card-title">Solicitações de Saque</h3>
@@ -228,7 +228,7 @@ export const AdminWalletsView: React.FC = () => {
                                         <th>PIX</th>
                                         <th>Data</th>
                                         <th>Status</th>
-                                        <th>Ações</th>
+                                        <th className="sticky right-0 bg-[#1f2c33]">Ações</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -313,7 +313,7 @@ export const AdminWalletsView: React.FC = () => {
                                                         )}
                                                     </div>
                                                 </td>
-                                                <td>
+                                                <td className="sticky right-0 bg-[#1f2c33]">
                                                     {req.status === 'pending' && (
                                                         <div className="flex gap-2 items-center">
                                                             {autoPayoutOn && req.type === 'driver_payout' && (
