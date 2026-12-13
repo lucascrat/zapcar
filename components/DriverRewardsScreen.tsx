@@ -73,10 +73,10 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
 
     if (loading) {
         return (
-            <div className="fixed inset-0 z-50 bg-[#0b141a] flex items-center justify-center">
+            <div className="fixed inset-0 z-50 bg-slate-50 flex items-center justify-center">
                 <div className="flex flex-col items-center gap-4">
                     <div className="w-16 h-16 rounded-full border-4 border-yellow-500/30 border-t-yellow-500 animate-spin" />
-                    <p className="text-gray-400 text-sm">Carregando premiações...</p>
+                    <p className="text-slate-500 text-sm">Carregando premiações...</p>
                 </div>
             </div>
         );
@@ -84,29 +84,29 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
 
     if (!config?.is_enabled) {
         return (
-            <div className="fixed inset-0 z-50 bg-[#0b141a] flex flex-col">
-                <div className="flex items-center gap-3 p-4 border-b border-white/5">
-                    <button onClick={onClose} className="w-9 h-9 rounded-full bg-white/5 flex items-center justify-center text-gray-400">
+            <div className="fixed inset-0 z-50 bg-slate-50 flex flex-col">
+                <div className="flex items-center gap-3 p-4 border-b border-slate-200">
+                    <button onClick={onClose} className="w-9 h-9 rounded-full bg-white flex items-center justify-center text-slate-500">
                         <span className="material-icons">arrow_back</span>
                     </button>
-                    <h2 className="text-white font-bold text-lg">Premiações</h2>
+                    <h2 className="text-slate-900 font-bold text-lg">Premiações</h2>
                 </div>
                 <div className="flex-1 flex flex-col items-center justify-center gap-4 p-8 text-center">
                     <span className="text-6xl">🏆</span>
-                    <p className="text-white font-bold text-xl">Sistema desativado</p>
-                    <p className="text-gray-400 text-sm">As premiações estão temporariamente desativadas. Volte em breve!</p>
+                    <p className="text-slate-900 font-bold text-xl">Sistema desativado</p>
+                    <p className="text-slate-500 text-sm">As premiações estão temporariamente desativadas. Volte em breve!</p>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="fixed inset-0 z-50 bg-[#0b141a] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-slate-50 flex flex-col overflow-hidden">
 
             {/* ── HEADER ─────────────────────────────────────── */}
             <div className="relative shrink-0 overflow-hidden">
                 {/* Gradiente de fundo */}
-                <div className="absolute inset-0 bg-gradient-to-br from-yellow-600/30 via-amber-800/20 to-[#0b141a]" />
+                <div className="absolute inset-0 bg-gradient-to-br from-amber-100 via-amber-50 to-slate-50" />
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(245,158,11,0.2),transparent_70%)]" />
 
                 {/* Conteúdo do header */}
@@ -114,29 +114,29 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
                     <div className="flex items-center gap-3 mb-5">
                         <button
                             onClick={onClose}
-                            className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-gray-300 active:scale-95 transition"
+                            className="w-9 h-9 rounded-full bg-slate-200 flex items-center justify-center text-slate-700 active:scale-95 transition"
                         >
                             <span className="material-icons">arrow_back</span>
                         </button>
                         <div className="flex-1">
-                            <h2 className="text-white font-black text-xl leading-none">
+                            <h2 className="text-slate-900 font-black text-xl leading-none">
                                 {config?.week_title || 'Premiação Semanal'}
                             </h2>
-                            <p className="text-yellow-400/80 text-xs mt-0.5">{config?.subtitle}</p>
+                            <p className="text-amber-600/80 text-xs mt-0.5">{config?.subtitle}</p>
                         </div>
-                        <div className="bg-white/10 rounded-xl px-3 py-1.5 text-center">
-                            <p className="text-yellow-400 font-black text-lg leading-none">{daysLeft}</p>
-                            <p className="text-gray-400 text-[9px] uppercase tracking-wider">dias rest.</p>
+                        <div className="bg-slate-200 rounded-xl px-3 py-1.5 text-center">
+                            <p className="text-amber-600 font-black text-lg leading-none">{daysLeft}</p>
+                            <p className="text-slate-500 text-[9px] uppercase tracking-wider">dias rest.</p>
                         </div>
                     </div>
 
                     {/* Card do meu progresso */}
-                    <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-sm">
+                    <div className="bg-white border border-slate-200 rounded-2xl p-4 backdrop-blur-sm">
                         <div className="flex items-center justify-between mb-3">
                             <div>
-                                <p className="text-gray-400 text-[10px] uppercase tracking-widest font-bold">Suas corridas esta semana</p>
+                                <p className="text-slate-500 text-[10px] uppercase tracking-widest font-bold">Suas corridas esta semana</p>
                                 <div className="flex items-end gap-2 mt-1">
-                                    <span className="text-4xl font-black text-white leading-none">{myRides}</span>
+                                    <span className="text-4xl font-black text-slate-900 leading-none">{myRides}</span>
                                     {nextTier && (
                                         <span className="text-gray-500 text-sm mb-1">/ {nextTier.min_rides} p/ {nextTier.badge_emoji}</span>
                                     )}
@@ -146,19 +146,19 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
                                 {myRank ? (
                                     <div className="flex flex-col items-center">
                                         <span className="text-2xl">{myRank <= 3 ? ['🥇','🥈','🥉'][myRank-1] : '🎖️'}</span>
-                                        <p className="text-gray-400 text-[10px]">#{myRank} no ranking</p>
+                                        <p className="text-slate-500 text-[10px]">#{myRank} no ranking</p>
                                     </div>
                                 ) : (
                                     <div className="flex flex-col items-center">
                                         <span className="text-2xl">🎯</span>
-                                        <p className="text-gray-400 text-[10px]">Complete corridas!</p>
+                                        <p className="text-slate-500 text-[10px]">Complete corridas!</p>
                                     </div>
                                 )}
                             </div>
                         </div>
 
                         {/* Barra de progresso */}
-                        <div className="h-2.5 bg-white/10 rounded-full overflow-hidden">
+                        <div className="h-2.5 bg-slate-200 rounded-full overflow-hidden">
                             <div
                                 className="h-full rounded-full transition-all duration-700"
                                 style={{
@@ -170,14 +170,14 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
                             />
                         </div>
                         {earnedTier ? (
-                            <p className="text-green-400 text-[11px] mt-2 flex items-center gap-1 font-bold">
+                            <p className="text-emerald-600 text-[11px] mt-2 flex items-center gap-1 font-bold">
                                 <span className="material-icons text-sm">check_circle</span>
                                 Você ganhou: {earnedTier.badge_emoji} R$ {brl(earnedTier.prize_value)}
                                 {nextTier && ' · Continue para ganhar mais!'}
                             </p>
                         ) : nextTier ? (
-                            <p className="text-gray-400 text-[11px] mt-2">
-                                Faltam <span className="text-yellow-400 font-bold">{nextTier.min_rides - myRides}</span> corridas para ganhar R$ {brl(nextTier.prize_value)}
+                            <p className="text-slate-500 text-[11px] mt-2">
+                                Faltam <span className="text-amber-600 font-bold">{nextTier.min_rides - myRides}</span> corridas para ganhar R$ {brl(nextTier.prize_value)}
                             </p>
                         ) : null}
                     </div>
@@ -200,7 +200,7 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
                                     style={{
                                         border: achieved
                                             ? `2px solid ${tier.card_color}`
-                                            : '2px solid rgba(255,255,255,0.08)',
+                                            : '2px solid #e2e8f0',
                                         boxShadow: achieved
                                             ? `0 0 24px ${tier.card_color}40`
                                             : undefined,
@@ -235,16 +235,16 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
                                     )}
 
                                     {/* Conteúdo */}
-                                    <div className="bg-[#131d26] p-3">
+                                    <div className="bg-white p-3">
                                         <p
                                             className="text-xs font-black leading-tight"
                                             style={{ color: tier.card_color }}
                                         >
                                             {tier.badge_emoji} {tier.title}
                                         </p>
-                                        <p className="text-gray-400 text-[10px] mt-0.5 leading-tight">{tier.description}</p>
+                                        <p className="text-slate-500 text-[10px] mt-0.5 leading-tight">{tier.description}</p>
                                         <div className="mt-2 flex items-center justify-between">
-                                            <span className="text-white font-black text-lg">
+                                            <span className="text-slate-900 font-black text-lg">
                                                 R$ {brl(tier.prize_value)}
                                             </span>
                                             {achieved ? (
@@ -255,7 +255,7 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
                                                     ✓ Atingido!
                                                 </span>
                                             ) : (
-                                                <span className="text-gray-600 text-[9px]">
+                                                <span className="text-slate-500 text-[9px]">
                                                     {tier.min_rides} corridas
                                                 </span>
                                             )}
@@ -299,13 +299,13 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
 
                     {/* Lista 4–10 */}
                     <div className="space-y-2">
-                        {ranking.slice(3).map((entry, i) => {
-                            const pos = i + 4;
+                        {ranking.slice(ranking.length >= 3 ? 3 : 0).map((entry, i) => {
+                            const pos = i + (ranking.length >= 3 ? 4 : 1);
                             const isMe = entry.driver_id === currentUser.id;
                             return (
                                 <div
                                     key={entry.driver_id}
-                                    className={`flex items-center gap-3 p-3 rounded-xl transition-all ${isMe ? 'bg-yellow-500/10 border border-yellow-500/30' : 'bg-white/4 border border-white/5'}`}
+                                    className={`flex items-center gap-3 p-3 rounded-xl transition-all ${isMe ? 'bg-yellow-500/10 border border-yellow-500/30' : 'bg-white border border-slate-200'}`}
                                 >
                                     <span className="text-gray-500 font-black w-5 text-center text-sm">#{pos}</span>
                                     <div
@@ -319,14 +319,14 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
                                         )}
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <p className={`text-sm font-bold truncate ${isMe ? 'text-yellow-300' : 'text-white'}`}>
+                                        <p className={`text-sm font-bold truncate ${isMe ? 'text-amber-700' : 'text-slate-900'}`}>
                                             {isMe ? '⭐ ' : ''}{entry.username}
                                             {isMe && <span className="text-yellow-500/60 text-[10px] font-normal ml-1">(você)</span>}
                                         </p>
                                         <p className="text-[10px] text-gray-500">{entry.vehicle_type === 'motorcycle' ? '🛵 Moto' : '🚗 Carro'}</p>
                                     </div>
                                     <div className="text-right shrink-0">
-                                        <p className={`text-lg font-black ${isMe ? 'text-yellow-400' : 'text-white'}`}>{entry.weekly_rides}</p>
+                                        <p className={`text-lg font-black ${isMe ? 'text-amber-600' : 'text-slate-900'}`}>{entry.weekly_rides}</p>
                                         <p className="text-[9px] text-gray-500">corridas</p>
                                     </div>
                                 </div>
@@ -337,18 +337,18 @@ export const DriverRewardsScreen: React.FC<Props> = ({ currentUser, onClose }) =
                     {ranking.length === 0 && (
                         <div className="text-center py-10">
                             <span className="text-4xl mb-3 block">🏁</span>
-                            <p className="text-white font-bold">Ranking vazio!</p>
-                            <p className="text-gray-400 text-sm mt-1">Seja o primeiro a completar corridas esta semana.</p>
+                            <p className="text-slate-900 font-bold">Ranking vazio!</p>
+                            <p className="text-slate-500 text-sm mt-1">Seja o primeiro a completar corridas esta semana.</p>
                         </div>
                     )}
 
                     {/* Se o motorista não está no top 10 */}
                     {myRank === null && myRides > 0 && (
-                        <div className="mt-4 p-3 bg-white/5 border border-white/10 rounded-xl flex items-center gap-3">
+                        <div className="mt-4 p-3 bg-white border border-slate-200 rounded-xl flex items-center gap-3">
                             <span className="text-xl">📍</span>
                             <div>
-                                <p className="text-white text-sm font-bold">Você está fora do Top 10</p>
-                                <p className="text-gray-400 text-xs">Você tem {myRides} corrida{myRides !== 1 ? 's' : ''} esta semana. Continue!</p>
+                                <p className="text-slate-900 text-sm font-bold">Você está fora do Top 10</p>
+                                <p className="text-slate-500 text-xs">Você tem {myRides} corrida{myRides !== 1 ? 's' : ''} esta semana. Continue!</p>
                             </div>
                         </div>
                     )}
@@ -365,9 +365,9 @@ const PodiumCard: React.FC<{
     isMe: boolean;
 }> = ({ entry, position, isMe }) => {
     const medals: Record<number, { emoji: string; h: string; bg: string; glow: string }> = {
-        1: { emoji: '🥇', h: 'h-24', bg: 'from-yellow-600/30 to-amber-700/20', glow: 'shadow-yellow-500/30' },
-        2: { emoji: '🥈', h: 'h-16', bg: 'from-gray-500/20 to-gray-600/10', glow: 'shadow-gray-400/20' },
-        3: { emoji: '🥉', h: 'h-12', bg: 'from-orange-700/20 to-amber-800/10', glow: 'shadow-orange-500/20' },
+        1: { emoji: '🥇', h: 'h-24', bg: 'from-amber-200 to-amber-100', glow: 'shadow-yellow-500/30' },
+        2: { emoji: '🥈', h: 'h-16', bg: 'from-slate-200 to-slate-100', glow: 'shadow-gray-400/20' },
+        3: { emoji: '🥉', h: 'h-12', bg: 'from-orange-200 to-orange-100', glow: 'shadow-orange-500/20' },
     };
     const m = medals[position];
 
@@ -375,7 +375,7 @@ const PodiumCard: React.FC<{
         <div className={`flex-1 flex flex-col items-center gap-1 ${position === 1 ? 'order-2' : position === 2 ? 'order-1' : 'order-3'}`}>
             <span className="text-xl">{m.emoji}</span>
             <div
-                className={`w-14 h-14 rounded-2xl flex items-center justify-center text-lg font-black text-white border-2 shadow-lg ${m.glow} ${isMe ? 'ring-2 ring-yellow-400 ring-offset-1 ring-offset-[#0b141a]' : ''}`}
+                className={`w-14 h-14 rounded-2xl flex items-center justify-center text-lg font-black text-white border-2 shadow-lg ${m.glow} ${isMe ? 'ring-2 ring-yellow-400 ring-offset-1 ring-offset-slate-50' : ''}`}
                 style={{
                     background: `linear-gradient(135deg, ${position === 1 ? '#92400e, #b45309' : position === 2 ? '#374151, #4b5563' : '#431407, #6b2b0e'})`,
                     borderColor: position === 1 ? '#f59e0b40' : position === 2 ? '#9ca3af40' : '#cd7c3a40',
@@ -387,11 +387,11 @@ const PodiumCard: React.FC<{
                     entry.username?.[0]?.toUpperCase()
                 )}
             </div>
-            <p className="text-white text-[10px] font-bold text-center truncate w-16 leading-tight">
+            <p className="text-slate-800 text-[10px] font-bold text-center truncate w-16 leading-tight">
                 {isMe ? '⭐ Você' : entry.username}
             </p>
-            <div className={`w-full bg-gradient-to-b ${m.bg} border border-white/10 rounded-xl flex flex-col items-center justify-end ${m.h} pb-2 pt-2`}>
-                <p className="text-white font-black text-xl leading-none">{entry.weekly_rides}</p>
+            <div className={`w-full bg-gradient-to-b ${m.bg} border border-slate-200 rounded-xl flex flex-col items-center justify-end ${m.h} pb-2 pt-2`}>
+                <p className="text-slate-900 font-black text-xl leading-none">{entry.weekly_rides}</p>
                 <p className="text-gray-500 text-[8px]">corridas</p>
             </div>
         </div>

@@ -437,16 +437,16 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
 
             {/* Chat Overlay */}
             {showChat && chatContact && (
-                <div className="absolute inset-0 z-[100] bg-whatsapp-dark">
+                <div className="absolute inset-0 z-[100] bg-slate-50">
                     <div className="h-full flex flex-col">
-                        <div className="h-14 px-4 flex items-center gap-3 bg-whatsapp-panel border-b border-white/10 shrink-0">
-                            <button onClick={() => setShowChat(false)} className="text-gray-400 hover:text-white">
+                        <div className="h-14 px-4 flex items-center gap-3 bg-white border-b border-slate-200 shrink-0">
+                            <button onClick={() => setShowChat(false)} className="text-slate-600">
                                 <span className="material-icons">arrow_back</span>
                             </button>
                             <img src={chatContact.avatar_url || 'https://via.placeholder.com/40'} className="w-10 h-10 rounded-full" />
                             <div>
-                                <p className="text-white font-bold">{chatContact.username}</p>
-                                <p className="text-xs text-gray-400">Suporte</p>
+                                <p className="text-slate-900 font-bold">{chatContact.username}</p>
+                                <p className="text-xs text-slate-500">Suporte</p>
                             </div>
                         </div>
                         <div className="flex-1 overflow-hidden">
@@ -682,7 +682,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
                 </div>
             ) : (
                 /* Empty space for AdMob Banner at the bottom */
-                <div className="shrink-0 pb-safe z-10 h-[50px]">
+                <div className={`shrink-0 pb-safe z-10 ${isOnline ? '' : 'h-[50px]'}`}>
                     {/* The banner will be positioned here by AdMobService.showBanner */}
                 </div>
             )}

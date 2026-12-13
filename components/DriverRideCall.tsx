@@ -50,11 +50,11 @@ export const DriverRideCall: React.FC<DriverRideCallProps> = ({ ride, onAccept, 
     }, [timeLeft, onReject, ride.id]);
 
     return (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-[#0a0f12]/90 backdrop-blur-xl animate-fade-in touch-none">
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in touch-none">
             {/* Ambient Background Glow */}
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-[#00a884]/20 rounded-full blur-[100px] pointer-events-none"></div>
 
-            <div className="w-full max-w-[360px] bg-[#1a2329]/80 backdrop-blur-2xl border border-white/5 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)] rounded-[32px] overflow-hidden animate-slide-up relative">
+            <div className="w-full max-w-[360px] bg-white shadow-2xl rounded-[32px] overflow-hidden animate-slide-up relative">
 
                 {/* Header Pattern / Accent */}
                 <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-[#00a884]/20 to-transparent pointer-events-none"></div>
@@ -64,7 +64,7 @@ export const DriverRideCall: React.FC<DriverRideCallProps> = ({ ride, onAccept, 
                     {/* Animated Timer & Icon */}
                     <div className="relative w-28 h-28 mx-auto mb-6 mt-2">
                         <div className="absolute inset-0 bg-[#00a884] rounded-full animate-ping opacity-20"></div>
-                        <div className="absolute inset-3 bg-gradient-to-br from-[#202c33] to-[#111b21] rounded-full flex items-center justify-center shadow-inner border border-white/5">
+                        <div className="absolute inset-3 bg-gradient-to-br from-emerald-50 to-white rounded-full flex items-center justify-center shadow-inner border border-slate-200">
                             {categoryMeta.icon_url ? (
                                 <img src={categoryMeta.icon_url} alt={categoryMeta.name} className="w-12 h-12 object-contain drop-shadow-[0_0_10px_rgba(0,168,132,0.5)]" />
                             ) : (
@@ -83,7 +83,7 @@ export const DriverRideCall: React.FC<DriverRideCallProps> = ({ ride, onAccept, 
                             <circle
                                 cx="56" cy="56" r="50"
                                 fill="none"
-                                stroke="rgba(255,255,255,0.05)"
+                                stroke="#e2e8f0"
                                 strokeWidth="6"
                             />
                             <circle
@@ -99,7 +99,7 @@ export const DriverRideCall: React.FC<DriverRideCallProps> = ({ ride, onAccept, 
                         </svg>
 
                         {/* Countdown Number in center top */}
-                        <div className="absolute -top-1 -right-1 w-8 h-8 bg-[#00a884] text-white text-xs font-black rounded-full flex items-center justify-center shadow-lg border-2 border-[#1a2329]">
+                        <div className="absolute -top-1 -right-1 w-8 h-8 bg-[#00a884] text-white text-xs font-black rounded-full flex items-center justify-center shadow-lg border-2 border-white">
                             {timeLeft}s
                         </div>
                     </div>
@@ -116,31 +116,31 @@ export const DriverRideCall: React.FC<DriverRideCallProps> = ({ ride, onAccept, 
                             {ride.is_delivery ? 'Solicitação de Entrega' : 'Solicitação de Viagem'}
                         </h2>
                         <div className="flex justify-center items-center gap-2">
-                            <span className="text-4xl font-extrabold text-white tracking-tighter drop-shadow-sm">
+                            <span className="text-4xl font-extrabold text-slate-900 tracking-tighter drop-shadow-sm">
                                 {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 2 }).format(ride.estimated_price || 0)}
                             </span>
                         </div>
                     </div>
 
                     {/* Route Details Container */}
-                    <div className="relative bg-[#0b141a]/50 rounded-2xl p-4 mb-8 text-left border border-white/5 shadow-inner">
+                    <div className="relative bg-slate-50 rounded-2xl p-4 mb-8 text-left border border-slate-200 shadow-inner">
                         <div className="flex gap-4">
                             {/* Route Line Graphic */}
                             <div className="flex flex-col items-center gap-1 mt-1.5 w-3">
-                                <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-[#1a2329] shadow-[0_0_8px_rgba(52,211,153,0.5)] z-10"></div>
+                                <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white shadow-[0_0_8px_rgba(52,211,153,0.5)] z-10"></div>
                                 <div className="w-[1.5px] flex-1 bg-gradient-to-b from-emerald-400 to-red-400"></div>
-                                <div className="w-2.5 h-2.5 rounded-full bg-red-400 border border-[#1a2329] shadow-[0_0_8px_rgba(248,113,113,0.5)] z-10"></div>
+                                <div className="w-2.5 h-2.5 rounded-full bg-red-400 border border-white shadow-[0_0_8px_rgba(248,113,113,0.5)] z-10"></div>
                             </div>
 
                             {/* Addresses */}
                             <div className="flex-1 space-y-4 py-0.5">
                                 <div className="relative">
-                                    <p className="text-[11px] text-gray-400 uppercase font-black tracking-wider mb-0.5">Embarque</p>
-                                    <p className="text-[15px] text-white font-medium leading-snug line-clamp-2 pr-2">{ride.origin_address || 'Localização do Cliente'}</p>
+                                    <p className="text-[11px] text-slate-500 uppercase font-black tracking-wider mb-0.5">Embarque</p>
+                                    <p className="text-[15px] text-slate-900 font-medium leading-snug line-clamp-2 pr-2">{ride.origin_address || 'Localização do Cliente'}</p>
                                 </div>
                                 <div className="relative">
-                                    <p className="text-[11px] text-gray-400 uppercase font-black tracking-wider mb-0.5">Destino</p>
-                                    <p className="text-[15px] text-white font-medium leading-snug line-clamp-2 pr-2 opacity-90">{ride.destination_address || 'Definir no embarque'}</p>
+                                    <p className="text-[11px] text-slate-500 uppercase font-black tracking-wider mb-0.5">Destino</p>
+                                    <p className="text-[15px] text-slate-900 font-medium leading-snug line-clamp-2 pr-2 opacity-90">{ride.destination_address || 'Definir no embarque'}</p>
                                 </div>
                             </div>
                         </div>
@@ -150,7 +150,7 @@ export const DriverRideCall: React.FC<DriverRideCallProps> = ({ ride, onAccept, 
                     <div className="flex gap-3">
                         <button
                             onClick={onReject}
-                            className="flex-1 min-h-[56px] bg-[#2a3942] hover:bg-[#344651] text-gray-300 font-bold rounded-[20px] transition-all active:scale-95 text-sm uppercase tracking-wide flex items-center justify-center font-sans"
+                            className="flex-1 min-h-[56px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-[20px] transition-all active:scale-95 text-sm uppercase tracking-wide flex items-center justify-center font-sans"
                         >
                             Recusar
                         </button>

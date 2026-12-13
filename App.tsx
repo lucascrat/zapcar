@@ -16,7 +16,6 @@ import { AdminPasswordReset } from './components/AdminPasswordReset';
 import { WalletScreen } from './components/WalletScreen';
 import { InstantStore } from './components/InstantStore';
 import { RewardsHub } from './components/RewardsHub';
-import { MarqueeBanner } from './components/MarqueeBanner';
 import { RidePaymentModal } from './components/RidePaymentModal';
 import { DriverProfileEditor } from './components/DriverProfileEditor';
 import { DriverDashboard } from './components/DriverDashboard';
@@ -97,7 +96,6 @@ export default function App() {
   const [incomingRide, setIncomingRide] = useState<Ride | null>(null);
   const [activeRide, setActiveRide] = useState<Ride | null>(null);
   const [isRideMapMinimized, setIsRideMapMinimized] = useState(false); // Controla se a tela de mapa está minimizada
-  const [bannerText, setBannerText] = useState('ENTRE E CONCORRA A PRÊMIOS TODA SEMANA! - PRÊMIOS CHEGOJÁ');
   const [appSettings, setAppSettingsState] = useState<AppSettings | null>(null);
 
   // REFS para evitar stale closures em subcrições de tempo real
@@ -652,14 +650,6 @@ export default function App() {
       setIsAdMobReady(true);
     };
     initAdMob();
-
-    const loadSettings = async () => {
-      const settings = await fetchAppSettings();
-      if (settings.marquee_text) {
-        setBannerText(settings.marquee_text);
-      }
-    };
-    loadSettings();
 
     // Remove Splash Screen
     const splash = document.getElementById('splash-screen');
@@ -1438,7 +1428,6 @@ export default function App() {
   return (
     <div className="min-h-screen h-[100dvh] w-full flex flex-col overflow-hidden bg-app-bg relative">
       {/* AdMob Banner Removed */}
-      <MarqueeBanner text={bannerText} />
 
       <div className="flex-1 flex overflow-hidden relative">
         <InstallPrompt />

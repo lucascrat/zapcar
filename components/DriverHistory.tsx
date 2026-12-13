@@ -91,13 +91,13 @@ export const DriverHistory: React.FC<DriverHistoryProps> = ({ currentUser, onClo
     };
 
     return (
-        <div className="fixed inset-0 z-50 bg-[#111b21] flex flex-col animate-fade-in">
+        <div className="fixed inset-0 z-50 bg-slate-50 flex flex-col animate-fade-in">
             {/* Header */}
-            <div className="bg-[#202c33] p-4 flex items-center gap-4 shadow-md shrink-0">
-                <button onClick={onClose} className="text-gray-400 hover:text-white">
+            <div className="bg-white border-b border-slate-200 p-4 flex items-center gap-4 shrink-0">
+                <button onClick={onClose} className="text-slate-600">
                     <span className="material-icons">arrow_back</span>
                 </button>
-                <h2 className="text-white font-bold text-lg">Histórico de Corridas</h2>
+                <h2 className="text-slate-900 font-bold text-lg">Histórico de Corridas</h2>
             </div>
 
             {/* Filter Tabs */}
@@ -108,7 +108,7 @@ export const DriverHistory: React.FC<DriverHistoryProps> = ({ currentUser, onClo
                         onClick={() => setPeriod(p)}
                         className={`flex-1 py-2 rounded-lg text-sm font-bold transition ${period === p
                             ? 'bg-green-600 text-white'
-                            : 'bg-[#202c33] text-gray-400 hover:bg-[#2a3942]'
+                            : 'bg-white text-slate-600 border border-slate-200'
                             }`}
                     >
                         {p === 'today' ? 'Hoje' : p === 'week' ? 'Semana' : 'Mês'}
@@ -118,20 +118,20 @@ export const DriverHistory: React.FC<DriverHistoryProps> = ({ currentUser, onClo
 
             {/* Stats Cards */}
             <div className="px-4 pb-2 grid grid-cols-2 gap-3 shrink-0">
-                <div className="bg-[#202c33] p-3 rounded-xl border-l-4 border-green-500">
-                    <p className="text-[10px] text-gray-400 uppercase">Ganhos Totais</p>
-                    <p className="text-lg font-bold text-white">R$ {brl(stats.totalEarnings)}</p>
+                <div className="bg-white shadow-sm p-3 rounded-xl border-l-4 border-green-500">
+                    <p className="text-[10px] text-slate-500 uppercase">Ganhos Totais</p>
+                    <p className="text-lg font-bold text-slate-900">R$ {brl(stats.totalEarnings)}</p>
                     <p className="text-[10px] text-gray-500">{stats.count} corridas</p>
                 </div>
-                <div className="bg-[#202c33] p-3 rounded-xl border-l-4 border-accent-500">
-                    <p className="text-[10px] text-gray-400 uppercase">A Receber (Bônus Cupons)</p>
-                    <p className="text-lg font-bold text-white">R$ {brl(stats.digitalEarnings)}</p>
+                <div className="bg-white shadow-sm p-3 rounded-xl border-l-4 border-accent-500">
+                    <p className="text-[10px] text-slate-500 uppercase">A Receber (Bônus Cupons)</p>
+                    <p className="text-lg font-bold text-slate-900">R$ {brl(stats.digitalEarnings)}</p>
                     <p className="text-[10px] text-gray-500">Subsídio App</p>
                 </div>
-                <div className="col-span-2 bg-[#202c33] p-3 rounded-xl border-l-4 border-yellow-500 flex justify-between items-center">
+                <div className="col-span-2 bg-white shadow-sm p-3 rounded-xl border-l-4 border-yellow-500 flex justify-between items-center">
                     <div>
-                        <p className="text-[10px] text-gray-400 uppercase">Dinheiro em Mãos</p>
-                        <p className="text-lg font-bold text-white">R$ {brl(stats.cashEarnings)}</p>
+                        <p className="text-[10px] text-slate-500 uppercase">Dinheiro em Mãos</p>
+                        <p className="text-lg font-bold text-slate-900">R$ {brl(stats.cashEarnings)}</p>
                     </div>
                     <span className="material-icons text-yellow-500 opacity-50 text-3xl">payments</span>
                 </div>
@@ -151,33 +151,33 @@ export const DriverHistory: React.FC<DriverHistoryProps> = ({ currentUser, onClo
                     </div>
                 ) : (
                     rides.map(ride => (
-                        <div key={ride.id} className="bg-[#202c33] p-3 rounded-xl border border-white/5 flex flex-col gap-2">
+                        <div key={ride.id} className="bg-white shadow-sm p-3 rounded-xl border border-slate-200 flex flex-col gap-2">
                             <div className="flex justify-between items-start">
                                 <div>
-                                    <p className="text-xs text-gray-400">
+                                    <p className="text-xs text-slate-500">
                                         {new Date(ride.created_at || '').toLocaleDateString()} • {new Date(ride.created_at || '').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                     </p>
-                                    <p className={`text-xs font-bold uppercase mt-1 ${ride.status === 'finished' ? 'text-green-400' : 'text-red-400'
+                                    <p className={`text-xs font-bold uppercase mt-1 ${ride.status === 'finished' ? 'text-emerald-600' : 'text-red-600'
                                         }`}>
                                         {ride.status === 'finished' ? 'Finalizada' : 'Cancelada'}
                                     </p>
                                 </div>
                                 <div className="text-right">
-                                    <p className="text-green-400 font-bold">R$ {brl((ride.final_price || ride.estimated_price || 0))}</p>
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-gray-300 uppercase">
+                                    <p className="text-emerald-600 font-bold">R$ {brl((ride.final_price || ride.estimated_price || 0))}</p>
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 uppercase">
                                         {ride.payment_method === 'cash' ? 'Dinheiro' : 'App/Pix'}
                                     </span>
                                 </div>
                             </div>
 
-                            <div className="relative pl-4 border-l border-gray-600 space-y-2 mt-1">
+                            <div className="relative pl-4 border-l border-slate-300 space-y-2 mt-1">
                                 <div>
                                     <div className="absolute -left-1.5 top-1 w-3 h-3 rounded-full bg-green-500"></div>
-                                    <p className="text-xs text-gray-300 line-clamp-1">{ride.origin_address}</p>
+                                    <p className="text-xs text-slate-700 line-clamp-1">{ride.origin_address}</p>
                                 </div>
                                 <div>
                                     <div className="absolute -left-1.5 top-7 w-3 h-3 rounded-full bg-red-500"></div>
-                                    <p className="text-xs text-gray-300 line-clamp-1">{ride.destination_address}</p>
+                                    <p className="text-xs text-slate-700 line-clamp-1">{ride.destination_address}</p>
                                 </div>
                             </div>
                         </div>
