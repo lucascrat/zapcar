@@ -1533,7 +1533,7 @@ export default function App() {
         {currentUser?.role === UserRole.DRIVER && !isPipActive && (
           <button
             onClick={handleEnterPip}
-            className="fixed top-[30%] right-4 z-[95] bg-indigo-600 hover:bg-indigo-500 text-white p-3 rounded-full shadow-2xl flex items-center justify-center active:scale-95"
+            className="fixed top-[30%] right-4 z-[30] bg-white text-indigo-600 border border-slate-200 p-3 rounded-full shadow-lg flex items-center justify-center active:scale-95"
           >
             <span className="material-icons text-xl">picture_in_picture_alt</span>
           </button>

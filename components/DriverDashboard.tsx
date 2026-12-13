@@ -362,10 +362,10 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
     const isOnline = currentUser.status === DriverStatus.AVAILABLE;
 
     return (
-        <div className="h-[100dvh] w-full flex flex-col bg-[#0a0f14] relative overflow-hidden">
+        <div className="h-[100dvh] w-full flex flex-col bg-slate-50 relative overflow-hidden">
             {/* BLOQUEIO: perfil sem foto de rosto não pode usar o app */}
             {missingProfilePhoto && (
-                <div className="fixed inset-0 z-[500] bg-[#0a0f14] flex flex-col items-center justify-center px-6 text-center">
+                <div className="fixed inset-0 z-[500] bg-white flex flex-col items-center justify-center px-6 text-center">
                     <input
                         type="file"
                         ref={requiredPhotoInputRef}
@@ -376,8 +376,8 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
                     <div className="w-24 h-24 rounded-full bg-red-500/10 border-2 border-red-500/40 flex items-center justify-center mb-6">
                         <span className="material-icons text-red-400 text-5xl">no_accounts</span>
                     </div>
-                    <h2 className="text-white text-xl font-black mb-2">Foto de perfil obrigatória</h2>
-                    <p className="text-gray-400 text-sm max-w-xs mb-1">
+                    <h2 className="text-slate-900 text-xl font-black mb-2">Foto de perfil obrigatória</h2>
+                    <p className="text-slate-600 text-sm max-w-xs mb-1">
                         Por favor, coloque sua foto do rosto. Perfis sem foto ficam bloqueados e não podem ficar online nem receber corridas.
                     </p>
                     <p className="text-gray-500 text-xs max-w-xs mb-8">
@@ -403,12 +403,12 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
             {/* AVISO: PIX não cadastrado (não bloqueia, só lembra) */}
             {!missingProfilePhoto && showPixReminder && (
                 <div className="fixed inset-0 z-[490] bg-black/80 flex items-center justify-center px-6">
-                    <div className="w-full max-w-xs bg-[#152232] border border-white/10 rounded-2xl p-6 text-center shadow-2xl">
+                    <div className="w-full max-w-xs bg-white rounded-2xl p-6 text-center shadow-2xl">
                         <div className="w-16 h-16 rounded-full bg-teal-500/10 border-2 border-teal-500/40 flex items-center justify-center mx-auto mb-4">
                             <span className="material-icons text-teal-400 text-3xl">pix</span>
                         </div>
-                        <h3 className="text-white font-black text-lg mb-2">Cadastre sua chave PIX</h3>
-                        <p className="text-gray-400 text-sm mb-6">
+                        <h3 className="text-slate-900 font-black text-lg mb-2">Cadastre sua chave PIX</h3>
+                        <p className="text-slate-600 text-sm mb-6">
                             Você ainda não tem uma chave PIX cadastrada. Cadastre agora para poder receber seus pagamentos e saques.
                         </p>
                         <button
@@ -462,234 +462,104 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
             )}
 
             {/* Header - Earnings Display */}
-            <div className="shrink-0 bg-gradient-to-r from-[#1a2530] to-[#0f1a24] px-3 md:px-4 py-2 md:py-3 flex items-center justify-between border-b border-white/5 z-20">
+            <div className="shrink-0 bg-white px-4 py-2.5 flex items-center justify-between border-b border-slate-200 shadow-sm z-20">
                 <div className="flex items-center gap-3">
                     <div className="relative" onClick={() => onOpenProfile()}>
                         <img
                             src={currentUser.avatar_url || 'https://via.placeholder.com/40'}
                             className="w-11 h-11 rounded-full border-2 border-green-500/50 object-cover cursor-pointer"
                         />
-                        <span className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-[#1a2530] ${isOnline ? 'bg-green-500' : 'bg-gray-500'}`}></span>
+                        <span className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-white ${isOnline ? 'bg-green-500' : 'bg-gray-500'}`}></span>
                     </div>
                     <div>
-                        <p className="text-gray-400 text-[10px] uppercase font-bold tracking-wider">Ganhos do Dia</p>
-                        <p className="text-xl md:text-2xl font-black text-green-500">R$ {brl(dayEarnings)}</p>
+                        <p className="text-slate-500 text-[11px] font-semibold">Ganhos do dia</p>
+                        <p className="text-xl md:text-2xl font-black text-emerald-600">R$ {brl(dayEarnings)}</p>
                     </div>
                 </div>
                 <button
                     onClick={() => setShowMenu(!showMenu)}
-                    className="relative w-9 h-9 md:w-10 md:h-10 rounded-full bg-white/5 flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/10 transition"
+                    className="relative w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 active:scale-95 transition"
                 >
                     <span className="material-icons">menu</span>
                     {unreadChatCount > 0 && (
-                        <span className="absolute top-0 right-0 w-3 h-3 rounded-full bg-red-500 border-2 border-[#0f1a24] animate-pulse"></span>
+                        <span className="absolute top-0 right-0 w-3 h-3 rounded-full bg-red-500 border-2 border-white animate-pulse"></span>
                     )}
                 </button>
             </div>
 
-            {/* Menu Dropdown */}
+            {/* Menu: painel de tela inteira. Cabeçalho e "Sair" fixos; o meio rola
+                se a tela for pequena, então nada fica para fora. */}
             {showMenu && (
-                <>
-                    {/* Backdrop com blur — z-[60] garante que fica acima do FAB (z-40) */}
-                    <div
-                        className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm animate-fade-in"
-                        onClick={() => setShowMenu(false)}
-                    ></div>
-
-                    {/* Menu Container Premium — z-[70] acima do backdrop */}
-                    <div className="absolute top-16 right-3 left-3 md:left-auto md:right-4 md:w-72 z-[70] animate-slide-down">
-                        {/* Header do Menu com Avatar */}
-                        <div className="bg-gradient-to-br from-[#1a2a38] via-[#152232] to-[#0d1a28] rounded-t-3xl p-4 border border-white/10 border-b-0">
-                            <div className="flex items-center gap-4">
-                                <div className="relative">
-                                    <img
-                                        src={currentUser.avatar_url || 'https://via.placeholder.com/56'}
-                                        className="w-14 h-14 rounded-2xl border-2 border-green-500/40 object-cover shadow-lg"
-                                    />
-                                    <span className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-[#1a2a38] ${isOnline ? 'bg-green-500' : 'bg-gray-500'}`}></span>
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-white font-bold text-lg truncate">{currentUser.username || 'Motorista'}</p>
-                                    <p className="text-gray-400 text-xs flex items-center gap-1">
-                                        <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-green-500' : 'bg-gray-500'}`}></span>
-                                        {isOnline ? 'Disponível' : 'Offline'}
-                                    </p>
-                                </div>
-                                <button
-                                    onClick={() => setShowMenu(false)}
-                                    className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/10 transition"
-                                >
-                                    <span className="material-icons text-lg">close</span>
-                                </button>
-                            </div>
+                <div className="fixed inset-0 z-[70] bg-slate-50 flex flex-col animate-fade-in">
+                    <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-3">
+                        <img
+                            src={currentUser.avatar_url || 'https://via.placeholder.com/56'}
+                            className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                        />
+                        <div className="flex-1 min-w-0">
+                            <p className="text-slate-900 font-bold text-lg leading-tight truncate">{currentUser.username || 'Motorista'}</p>
+                            <p className={`text-xs font-semibold flex items-center gap-1.5 ${isOnline ? 'text-emerald-600' : 'text-slate-500'}`}>
+                                <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>
+                                {isOnline ? 'Disponível' : 'Offline'}
+                            </p>
                         </div>
+                        <button
+                            onClick={() => setShowMenu(false)}
+                            aria-label="Fechar menu"
+                            className="w-10 h-10 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center active:scale-95"
+                        >
+                            <span className="material-icons">close</span>
+                        </button>
+                    </div>
 
-                        {/* Menu Items Container — max-h + overflow-y para "Sair" aparecer */}
-                        <div className="bg-gradient-to-b from-[#152232] to-[#0f1a28] rounded-b-3xl border border-white/10 border-t-0 overflow-y-auto shadow-2xl" style={{ maxHeight: 'calc(100dvh - 120px)' }}>
-                            {/* Seção Principal */}
-                            <div className="p-2">
-                                <p className="px-3 py-2 text-[10px] text-gray-500 uppercase tracking-widest font-bold">Ações Rápidas</p>
-
-                                <button
-                                    onClick={() => {
+                    <div className="flex-1 min-h-0 overflow-y-auto p-4">
+                        <div className="grid grid-cols-2 gap-3">
+                            {([
+                                {
+                                    icon: 'chat', label: 'Suporte', tint: 'bg-emerald-50 text-emerald-600', badge: unreadChatCount,
+                                    action: () => {
                                         setShowChat(true);
-                                        setShowMenu(false);
                                         if (chatContact) markMessagesAsRead(currentUser.id, chatContact.id);
                                         setUnreadChatCount(0);
-                                    }}
-                                    className="w-full flex items-center gap-4 px-4 py-3.5 hover:bg-gradient-to-r hover:from-green-500/10 hover:to-transparent rounded-2xl transition-all group"
-                                >
-                                    <div className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-green-500/20 to-green-600/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                        <span className="material-icons text-green-400">chat</span>
-                                        {unreadChatCount > 0 && (
-                                            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center border-2 border-[#152232]">
-                                                {unreadChatCount > 9 ? '9+' : unreadChatCount}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="flex-1 text-left">
-                                        <p className="text-white font-semibold text-sm">Chat / Suporte</p>
-                                        <p className="text-gray-500 text-[10px]">
-                                            {unreadChatCount > 0 ? `${unreadChatCount} mensagem(ns) nova(s)` : 'Fale com a central'}
-                                        </p>
-                                    </div>
-                                    <span className="material-icons text-gray-600 text-sm">chevron_right</span>
-                                </button>
-
+                                    }
+                                },
+                                { icon: 'history', label: 'Histórico', tint: 'bg-orange-50 text-orange-600', action: () => setShowHistory(true) },
+                                { icon: 'account_balance_wallet', label: 'Meus dados e PIX', tint: 'bg-teal-50 text-teal-600', action: () => onOpenProfile() },
+                                { icon: 'workspace_premium', label: 'Meus planos', tint: 'bg-amber-50 text-amber-600', action: () => onOpenPlans() },
+                                { icon: 'calculate', label: 'Simular corrida', tint: 'bg-sky-50 text-sky-600', action: () => onOpenCalculator() },
+                                { icon: 'emoji_events', label: 'Ranking', tint: 'bg-yellow-50 text-yellow-600', action: () => setShowRewards(true) },
+                                { icon: 'casino', label: 'Bingo', tint: 'bg-pink-50 text-pink-600', action: () => onOpenBingo() },
+                                { icon: 'notifications_active', label: 'Ativar sons', tint: 'bg-indigo-50 text-indigo-600', action: () => soundService.requestPermission() },
+                            ] as { icon: string; label: string; tint: string; badge?: number; action: () => void }[]).map(item => (
                                 <button
-                                    onClick={() => { setShowHistory(true); setShowMenu(false); }}
-                                    className="w-full flex items-center gap-4 px-4 py-3.5 hover:bg-gradient-to-r hover:from-orange-500/10 hover:to-transparent rounded-2xl transition-all group"
+                                    key={item.label}
+                                    onClick={() => { item.action(); setShowMenu(false); }}
+                                    className="relative bg-white border border-slate-200 rounded-2xl p-4 flex flex-col items-start gap-3 text-left shadow-sm active:scale-[0.97] transition"
                                 >
-                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500/20 to-orange-600/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                        <span className="material-icons text-orange-400">history</span>
-                                    </div>
-                                    <div className="flex-1 text-left">
-                                        <p className="text-white font-semibold text-sm">Histórico</p>
-                                        <p className="text-gray-500 text-[10px]">Suas corridas anteriores</p>
-                                    </div>
-                                    <span className="material-icons text-gray-600 text-sm">chevron_right</span>
+                                    <span className={`w-11 h-11 rounded-xl flex items-center justify-center ${item.tint}`}>
+                                        <span className="material-icons">{item.icon}</span>
+                                    </span>
+                                    <span className="text-slate-800 font-semibold text-sm leading-tight">{item.label}</span>
+                                    {!!item.badge && (
+                                        <span className="absolute top-3 right-3 min-w-[20px] h-5 px-1 rounded-full bg-red-500 text-white text-[11px] font-bold flex items-center justify-center">
+                                            {item.badge > 9 ? '9+' : item.badge}
+                                        </span>
+                                    )}
                                 </button>
-                            </div>
-
-                            {/* Divider */}
-                            <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent mx-4"></div>
-
-                            {/* Seção de Conta */}
-                            <div className="p-2">
-                                <p className="px-3 py-2 text-[10px] text-gray-500 uppercase tracking-widest font-bold">Minha Conta</p>
-
-                                <button
-                                    onClick={() => { onOpenProfile(); setShowMenu(false); }}
-                                    className="w-full flex items-center gap-4 px-4 py-3.5 hover:bg-gradient-to-r hover:from-teal-500/10 hover:to-transparent rounded-2xl transition-all group"
-                                >
-                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500/20 to-teal-600/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                        <span className="material-icons text-teal-400">account_balance_wallet</span>
-                                    </div>
-                                    <div className="flex-1 text-left">
-                                        <p className="text-white font-semibold text-sm">Meus Dados / PIX</p>
-                                        <p className="text-gray-500 text-[10px]">Perfil e pagamentos</p>
-                                    </div>
-                                    <span className="material-icons text-gray-600 text-sm">chevron_right</span>
-                                </button>
-
-                                <button
-                                    onClick={() => { onOpenPlans(); setShowMenu(false); }}
-                                    className="w-full flex items-center gap-4 px-4 py-3.5 hover:bg-gradient-to-r hover:from-yellow-500/10 hover:to-transparent rounded-2xl transition-all group"
-                                >
-                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-500/20 to-yellow-600/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                        <span className="material-icons text-yellow-400">workspace_premium</span>
-                                    </div>
-                                    <div className="flex-1 text-left">
-                                        <p className="text-white font-semibold text-sm">Meus Planos</p>
-                                        <p className="text-gray-500 text-[10px]">Assinaturas e benefícios</p>
-                                    </div>
-                                    <span className="material-icons text-gray-600 text-sm">chevron_right</span>
-                                </button>
-                            </div>
-
-                            {/* Divider */}
-                            <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent mx-4"></div>
-
-                            {/* Seção de Ferramentas */}
-                            <div className="p-2">
-                                <p className="px-3 py-2 text-[10px] text-gray-500 uppercase tracking-widest font-bold">Ferramentas</p>
-
-                                <button
-                                    onClick={() => { onOpenCalculator(); setShowMenu(false); }}
-                                    className="w-full flex items-center gap-4 px-4 py-3.5 hover:bg-gradient-to-r hover:from-accent-500/10 hover:to-transparent rounded-2xl transition-all group"
-                                >
-                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-500/20 to-accent-600/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                        <span className="material-icons text-accent-400">calculate</span>
-                                    </div>
-                                    <div className="flex-1 text-left">
-                                        <p className="text-white font-semibold text-sm">Simular Corrida</p>
-                                        <p className="text-gray-500 text-[10px]">Calcule o valor</p>
-                                    </div>
-                                    <span className="material-icons text-gray-600 text-sm">chevron_right</span>
-                                </button>
-
-                                <button
-                                    onClick={() => { onOpenBingo(); setShowMenu(false); }}
-                                    className="w-full flex items-center gap-4 px-4 py-3.5 hover:bg-gradient-to-r hover:from-pink-500/10 hover:to-transparent rounded-2xl transition-all group"
-                                >
-                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500/20 to-pink-600/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                        <span className="material-icons text-pink-400">casino</span>
-                                    </div>
-                                    <div className="flex-1 text-left">
-                                        <p className="text-white font-semibold text-sm">Bingo</p>
-                                        <p className="text-gray-500 text-[10px]">Jogue e ganhe prêmios</p>
-                                    </div>
-                                    <span className="material-icons text-gray-600 text-sm">chevron_right</span>
-                                </button>
-
-                                <button
-                                    onClick={() => { setShowRewards(true); setShowMenu(false); }}
-                                    className="w-full flex items-center gap-4 px-4 py-3.5 hover:bg-gradient-to-r hover:from-yellow-500/10 hover:to-transparent rounded-2xl transition-all group"
-                                >
-                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-500/20 to-amber-600/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                        <span className="material-icons text-yellow-400">emoji_events</span>
-                                    </div>
-                                    <div className="flex-1 text-left">
-                                        <p className="text-white font-semibold text-sm flex items-center gap-2">
-                                            Premiações &amp; Ranking
-                                            <span className="text-[8px] bg-yellow-500 text-black font-black px-1.5 py-0.5 rounded-full uppercase tracking-wide">Novo</span>
-                                        </p>
-                                        <p className="text-gray-500 text-[10px]">Top 10 motoristas da semana</p>
-                                    </div>
-                                    <span className="material-icons text-gray-600 text-sm">chevron_right</span>
-                                </button>
-
-                                <button
-                                    onClick={() => { soundService.requestPermission(); setShowMenu(false); }}
-                                    className="w-full flex items-center gap-4 px-4 py-3.5 hover:bg-gradient-to-r hover:from-cyan-500/10 hover:to-transparent rounded-2xl transition-all group"
-                                >
-                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-cyan-600/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                        <span className="material-icons text-cyan-400">notifications_active</span>
-                                    </div>
-                                    <div className="flex-1 text-left">
-                                        <p className="text-white font-semibold text-sm">Ativar Sons</p>
-                                        <p className="text-gray-500 text-[10px]">Notificações sonoras</p>
-                                    </div>
-                                    <span className="material-icons text-gray-600 text-sm">chevron_right</span>
-                                </button>
-                            </div>
-
-                            {/* Divider */}
-                            <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent mx-4"></div>
-
-                            {/* Logout */}
-                            <div className="p-3">
-                                <button
-                                    onClick={onLogout}
-                                    className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-500/10 hover:bg-red-500/20 rounded-2xl transition-all text-red-400 font-semibold text-sm"
-                                >
-                                    <span className="material-icons text-lg">logout</span>
-                                    Sair da Conta
-                                </button>
-                            </div>
+                            ))}
                         </div>
                     </div>
-                </>
+
+                    <div className="shrink-0 bg-white border-t border-slate-200 p-3 pb-safe">
+                        <button
+                            onClick={onLogout}
+                            className="w-full h-12 rounded-xl text-red-600 font-semibold text-sm flex items-center justify-center gap-2 active:bg-red-50"
+                        >
+                            <span className="material-icons text-lg">logout</span>
+                            Sair da conta
+                        </button>
+                    </div>
+                </div>
             )}
 
             {/* Map */}
@@ -703,7 +573,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
                 />
 
                 {/* Floating Status Toggle */}
-                <div className="absolute top-3 md:top-4 left-1/2 -translate-x-1/2 z-10">
+                <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap">
                     <button
                         onClick={handleStatusToggle}
                         disabled={!currentUser.is_approved}
@@ -711,10 +581,10 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
                             ? 'bg-gray-600 text-gray-400 cursor-not-allowed'
                             : isOnline
                                 ? 'bg-green-500 text-white hover:bg-green-400'
-                                : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                                : 'bg-white text-slate-700 border border-slate-200'
                             }`}
                     >
-                        <span className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-white animate-pulse' : 'bg-gray-500'}`}></span>
+                        <span className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-white animate-pulse' : 'bg-slate-400'}`}></span>
                         {isOnline ? 'Você está Online' : 'Você está Offline'}
                     </button>
                 </div>
@@ -722,7 +592,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
                 {/* Panic Button - Always visible, but quiet until pressed */}
                 <button
                     onClick={handlePanicButton}
-                    className="absolute top-3 md:top-4 right-3 md:right-4 z-10 w-11 h-11 md:w-12 md:h-12 rounded-full bg-white/10 hover:bg-red-600 text-white/80 hover:text-white backdrop-blur-sm border border-white/10 shadow-lg flex items-center justify-center active:scale-95 transition-colors"
+                    className="absolute top-3 md:top-4 right-3 md:right-4 z-10 w-11 h-11 md:w-12 md:h-12 rounded-full bg-white text-red-600 border border-slate-200 active:bg-red-600 active:text-white shadow-lg flex items-center justify-center active:scale-95 transition-colors"
                     title="Botão do Pânico"
                 >
                     <span className="material-icons text-lg md:text-xl">warning</span>
@@ -731,7 +601,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
                 {/* Taximeter FAB - Start Ride */}
                 {!taximeterActive && (
                     <div className="absolute bottom-32 right-4 z-[40] flex flex-col items-center gap-2">
-                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-tighter ${isOnline ? 'bg-accent-500 text-accent-ink' : 'bg-gray-800 text-gray-500'}`}>
+                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-tighter ${isOnline ? 'bg-accent-500 text-accent-ink' : 'bg-white text-slate-500 shadow'}`}>
                             Taxímetro
                         </span>
                         <button
@@ -739,7 +609,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
                             disabled={!isOnline}
                             className={`w-16 h-16 rounded-2xl flex items-center justify-center shadow-[0_10px_30px_rgba(0,0,0,0.5)] transition-all active:scale-90 ${isOnline
                                 ? 'bg-gradient-to-br from-accent-600 to-accent-500 text-white border border-white/20'
-                                : 'bg-gray-800 text-gray-600 cursor-not-allowed border border-white/5 opacity-50'
+                                : 'bg-white text-slate-300 cursor-not-allowed border border-slate-200'
                                 }`}
                         >
                             <span className="material-icons text-3xl">local_taxi</span>
@@ -750,10 +620,10 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
 
             {/* Taximeter Section - Aggressively tightened for small screens */}
             {taximeterActive ? (
-                <div className="shrink-0 bg-[#0b141a] border-t border-white/10 p-2 pb-safe z-[50] shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
-                    <div className="bg-[#121b24] rounded-xl border border-white/10 overflow-hidden mb-2">
-                        <div className="bg-accent-500/10 py-1 flex justify-center border-b border-white/5">
-                            <span className="text-[9px] text-accent-400 uppercase tracking-widest font-black flex items-center gap-1">
+                <div className="shrink-0 bg-white border-t border-slate-200 p-2 pb-safe z-[50] shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
+                    <div className="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden mb-2">
+                        <div className="bg-accent-50 py-1 flex justify-center border-b border-slate-200">
+                            <span className="text-[9px] text-accent-600 uppercase tracking-widest font-black flex items-center gap-1">
                                 <span className="material-icons text-[10px] text-yellow-500 animate-pulse">local_taxi</span>
                                 Taxímetro Ativo
                             </span>
@@ -763,20 +633,20 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
                             <p className="text-gray-500 text-[8px] uppercase tracking-widest font-bold mb-0.5">Valor da Corrida</p>
                             <div className="flex items-center justify-center gap-1.5">
                                 <span className="text-green-500 text-xl font-black">R$</span>
-                                <span className="text-4xl font-black text-white tracking-tighter">
+                                <span className="text-4xl font-black text-slate-900 tracking-tighter">
                                     {fare.toFixed(2)}
                                 </span>
                             </div>
 
-                            <div className="flex justify-center gap-6 mt-2 pt-2 border-t border-white/5">
+                            <div className="flex justify-center gap-6 mt-2 pt-2 border-t border-slate-200">
                                 <div className="flex flex-col items-center">
                                     <p className="text-gray-500 text-[8px] uppercase font-black tracking-widest">KM</p>
-                                    <p className="text-lg text-teal-400 font-black">{distance.toFixed(2)}</p>
+                                    <p className="text-lg text-teal-600 font-black">{distance.toFixed(2)}</p>
                                 </div>
-                                <div className="bg-white/5 h-8 w-[1px]"></div>
+                                <div className="bg-slate-200 h-8 w-[1px]"></div>
                                 <div className="flex flex-col items-center">
                                     <p className="text-gray-500 text-[8px] uppercase font-black tracking-widest">Tempo</p>
-                                    <p className="text-lg text-yellow-400 font-black">{formatTime(elapsedTime)}</p>
+                                    <p className="text-lg text-amber-600 font-black">{formatTime(elapsedTime)}</p>
                                 </div>
                             </div>
                         </div>
