@@ -147,7 +147,11 @@ export async function startDriverBackgroundTracking(onLocation: (lat: number, ln
                     backgroundMessage: 'Recebendo corridas. Toque para abrir o app.',
                     requestPermissions: true,
                     stale: false,
-                    distanceFilter: 15, // metros entre atualizações
+                    // 0 = envia mesmo parado. Com filtro de distância, motorista
+                    // esperando corrida no ponto não mandava posição e, após
+                    // 5 min, era marcado offline pelo servidor. Quem recebe
+                    // (App.tsx) já limita o envio a um a cada ~8 s.
+                    distanceFilter: 0,
                 },
                 (location?: BgLocation, error?: any) => {
                     if (error) {
