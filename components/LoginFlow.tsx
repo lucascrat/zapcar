@@ -538,6 +538,13 @@ export const LoginFlow: React.FC<LoginFlowProps> = ({ onLoginSuccess }) => {
                         )}
                     </button>
 
+                    <p className="text-[11px] leading-relaxed text-gray-500 text-center px-2">
+                        Ao entrar ou criar sua conta, você concorda com os{' '}
+                        <a href="https://chegoja.app/termos" target="_blank" rel="noreferrer" className="font-semibold underline">Termos de Uso</a>
+                        {' '}e a{' '}
+                        <a href="https://chegoja.app/privacy" target="_blank" rel="noreferrer" className="font-semibold underline">Política de Privacidade</a>.
+                    </p>
+
                     {loginMode === 'admin' && (
                         <button
                             type="button"
