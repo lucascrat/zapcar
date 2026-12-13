@@ -599,14 +599,12 @@ async function handleEfiWebhook(body: any) {
 // corpo cru da Efí, que carrega a chave PIX da empresa. O JSON completo vai pro
 // console.log da função, visível só a quem tem acesso ao projeto Supabase.
 function describeEfiPayout(r: any): string {
-  // Num envio que a Efí conseguiu executar, a consulta traz
-  // favorecido.identificacao com o nome/CPF de quem recebeu. Quando a chave não
-  // existe no DICT (pessoa informou o celular mas nunca cadastrou como chave
-  // PIX no banco), a Efí aceita a ordem, devolve um e2eId e depois marca
-  // NAO_REALIZADO - sem favorecido nenhum no registro. É o sintoma que separa
-  // "chave inexistente" de qualquer outra falha, e a causa mais comum aqui.
+  // NAO_REALIZADO sem motivo nem favorecido NÃO quer dizer que a chave está
+  // errada: aqui todos os envios falharam assim, com chaves de celular, CPF e
+  // aleatória. Falta de saldo, envio não liberado ou limite da conta Efí dão a
+  // mesma resposta, então a mensagem não pode culpar o motorista.
   if (r?.status === "NAO_REALIZADO" && !r?.favorecido) {
-    return "Chave PIX não encontrada em nenhum banco. Confirme com o motorista se ela está mesmo cadastrada como chave PIX (informar o número do celular não basta - ele precisa registrar o celular como chave no app do banco).";
+    return `A Efí não realizou o envio e não informou o motivo. Confira o saldo, o limite e a liberação de Pix Envio na conta Efí. Identificador: ${r?.endToEndId || r?.e2eId || "-"}`;
   }
 
   const parts: string[] = [];
