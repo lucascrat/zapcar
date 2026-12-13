@@ -3,7 +3,7 @@ import { brl } from '../utils/format';
 import { Ride, UserProfile, AppSettings, Message } from '../types';
 import { AppMap } from './AppMap';
 import { AdMobService } from '../services/adMobService';
-import { subscribeToMessages, fetchMessages, sendMessage, fetchOnlineDrivers } from '../services/supabaseClient';
+import { subscribeToMessages, fetchMessages, sendMessage, fetchOnlineDrivers, generateUUID } from '../services/supabaseClient';
 import { soundService } from '../services/soundService';
 
 interface DriverRideScreenProps {
@@ -73,36 +73,74 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
     const [replyText, setReplyText] = useState('');
     const [unreadCount, setUnreadCount] = useState(0);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const popupIdsRef = useRef<Set<string>>(new Set());
 
-    // Carregar mensagens e subscrever
+    // Carregar mensagens e subscrever.
+    // O estado do popup é lido por ref: antes ele estava nas dependências e a
+    // inscrição era desfeita e refeita a cada abrir/fechar, perdendo mensagens.
+    const showPopupRef = useRef(showMessagePopup);
+    showPopupRef.current = showMessagePopup;
+
     useEffect(() => {
-        if (!ride.client?.id || !driver.id) return;
+        const clientId = ride.client?.id;
+        if (!clientId || !driver.id) return;
 
-        const loadMessages = async () => {
-            const msgs = await fetchMessages(driver.id, ride.client!.id);
-            setPopupMessages(msgs);
+        const addMessage = (newMsg: Message) => {
+            let isNew = false;
+            setPopupMessages(prev => {
+                const i = prev.findIndex(m => m.id === newMsg.id);
+                if (i !== -1) {
+                    const copy = [...prev];
+                    copy[i] = { ...copy[i], ...newMsg };
+                    return copy;
+                }
+                isNew = true;
+                return [...prev, newMsg].sort((a, b) =>
+                    new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+            });
+            return isNew;
         };
-        loadMessages();
 
-        const sub = subscribeToMessages(driver.id, (newMsg) => {
-            if (newMsg.sender_id === ride.client?.id || newMsg.receiver_id === ride.client?.id) {
-                setPopupMessages(prev => {
-                    if (prev.some(m => m.id === newMsg.id)) return prev;
-                    return [...prev, newMsg];
-                });
-
-                if (newMsg.sender_id === ride.client?.id && !showMessagePopup) {
+        const onIncoming = (newMsg: Message) => {
+            if (newMsg.sender_id !== clientId && newMsg.receiver_id !== clientId) return;
+            const known = popupIdsRef.current.has(newMsg.id);
+            addMessage(newMsg);
+            if (!known && newMsg.sender_id === clientId) {
+                popupIdsRef.current.add(newMsg.id);
+                if (!showPopupRef.current) {
                     setUnreadCount(prev => prev + 1);
                     soundService.playReceived();
                     setShowMessagePopup(true);
                 }
             }
+        };
+
+        let stopped = false;
+        const sync = async () => {
+            if (stopped || document.visibilityState === 'hidden') return;
+            const msgs = await fetchMessages(driver.id, clientId);
+            if (!stopped) msgs.forEach(onIncoming);
+        };
+
+        fetchMessages(driver.id, clientId).then(msgs => {
+            if (stopped) return;
+            msgs.forEach(m => popupIdsRef.current.add(m.id));
+            setPopupMessages(msgs);
         });
 
+        const sub = subscribeToMessages(driver.id, onIncoming);
+        // Rede de segurança caso o tempo real perca alguma mensagem.
+        const timer = setInterval(sync, 5000);
+        const onVisible = () => { if (document.visibilityState === 'visible') sync(); };
+        document.addEventListener('visibilitychange', onVisible);
+
         return () => {
+            stopped = true;
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', onVisible);
             sub.unsubscribe();
         };
-    }, [driver.id, ride.client?.id, showMessagePopup]);
+    }, [driver.id, ride.client?.id]);
 
     useEffect(() => {
         if (showMessagePopup && messagesEndRef.current) {
@@ -113,12 +151,26 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
     const handleSendReply = async () => {
         if (!replyText.trim() || !ride.client?.id) return;
 
-        await sendMessage({
+        const text = replyText.trim();
+        const msg: Message = {
+            id: generateUUID(),
             sender_id: driver.id,
             receiver_id: ride.client.id,
-            content: replyText.trim()
-        });
+            content: text,
+            media_type: 'text',
+            created_at: new Date().toISOString(),
+            is_read: false,
+        };
+        // Mostra na hora; se não gravar, devolve o texto para a caixa.
+        popupIdsRef.current.add(msg.id);
+        setPopupMessages(prev => [...prev, msg]);
         setReplyText('');
+        const saved = await sendMessage(msg);
+        if (!saved) {
+            setPopupMessages(prev => prev.filter(m => m.id !== msg.id));
+            setReplyText(text);
+            alert('Não foi possível enviar a mensagem. Verifique sua internet e tente de novo.');
+        }
     };
 
     const handleClosePopup = () => {

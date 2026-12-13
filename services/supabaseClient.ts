@@ -577,6 +577,8 @@ export const sendMessage = async (message: Partial<Message>) => {
     .single();
 
   if (error) {
+    // Mesma mensagem já gravada (reenvio depois de uma resposta perdida): ok.
+    if ((error as any).code === '23505') return message as Message;
     handleDbError(error, "sendMessage");
     return null;
   }
@@ -1057,34 +1059,60 @@ export const uploadFile = async (file: Blob, folder: 'audio' | 'images' | 'attac
   }
 };
 
+let chatSubSeq = 0;
+
+/**
+ * Escuta as mensagens do usuário em tempo real.
+ *
+ * Cada chamada abre o SEU canal (nome único). Antes todas usavam
+ * `chat_updates:<id>`: o realtime-js devolve o canal já existente quando o nome
+ * se repete, então a 2ª tela não recebia nada e, ao fechar, derrubava o canal
+ * das outras - as mensagens só apareciam atualizando a página.
+ * Se a conexão cair (internet oscilando, app em segundo plano), reabre sozinho.
+ */
 export const subscribeToMessages = (
   userId: string,
   onMessage: (msg: Message) => void
-) => {
-  // Usamos um canal único por usuário para evitar conflitos de broadcast
-  return supabase
-    .channel(`chat_updates:${userId}`)
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: SUPABASE_SCHEMA,
-        table: 'messages'
-      },
-      (payload) => {
-        const msg = (payload.new || payload.old) as Message;
-        if (!msg) return;
+): { unsubscribe: () => void } => {
+  let channel: ReturnType<typeof supabase.channel> | null = null;
+  let closed = false;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-        // Filtro manual no cliente: Garante que a mensagem pertence a este usuário
-        // Isso é mais robusto que o filtro do Postgres em alguns ambientes.
-        if (msg.sender_id === userId || msg.receiver_id === userId) {
-          onMessage(msg);
+  const handle = (payload: any) => {
+    const msg = (payload.new && Object.keys(payload.new).length ? payload.new : payload.old) as Message;
+    if (!msg) return;
+    if (msg.sender_id === userId || msg.receiver_id === userId) onMessage(msg);
+  };
+
+  const open = () => {
+    if (closed) return;
+    const ch = supabase.channel(`chat:${userId}:${++chatSubSeq}`);
+    channel = ch;
+    ch
+      .on('postgres_changes', { event: '*', schema: SUPABASE_SCHEMA, table: 'messages', filter: `receiver_id=eq.${userId}` }, handle)
+      .on('postgres_changes', { event: '*', schema: SUPABASE_SCHEMA, table: 'messages', filter: `sender_id=eq.${userId}` }, handle)
+      .subscribe((status) => {
+        if (closed || channel !== ch) return;
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          console.warn(`[Chat] Conexão do chat caiu (${status}). Reconectando...`);
+          channel = null;
+          supabase.removeChannel(ch);
+          if (retryTimer) clearTimeout(retryTimer);
+          retryTimer = setTimeout(open, 3000);
         }
-      }
-    )
-    .subscribe((status) => {
-      console.log(`[ChatSub:${userId}] Status:`, status);
-    });
+      });
+  };
+
+  open();
+
+  return {
+    unsubscribe: () => {
+      closed = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (channel) supabase.removeChannel(channel);
+      channel = null;
+    },
+  };
 };
 
 export const markMessagesAsRead = async (userId: string, senderId: string): Promise<boolean> => {

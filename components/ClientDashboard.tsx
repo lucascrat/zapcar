@@ -112,26 +112,36 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     // pra avisar o cliente assim que o admin responder mesmo com o chat fechado.
     useEffect(() => {
         let unsub: (() => void) | undefined;
+        let cancelled = false;
+        const seen = new Set<string>();
 
         (async () => {
             const admin = await fetchAdminContact();
-            if (!admin) return;
+            if (!admin || cancelled) return;
             setSupportContact(admin);
 
             const msgs = await fetchMessages(currentUser.id, admin.id);
+            if (cancelled) return;
+            msgs.forEach(m => seen.add(m.id));
             setSupportMessages(msgs);
             setUnreadSupportCount(msgs.filter(m => m.receiver_id === currentUser.id && !m.is_read).length);
 
             const sub = subscribeToMessages(currentUser.id, (newMsg) => {
                 if (newMsg.sender_id !== admin.id && newMsg.receiver_id !== admin.id) return;
 
+                // Atualização de uma mensagem já conhecida (ex.: marcada como lida): só atualiza.
+                const isNew = !seen.has(newMsg.id);
+                seen.add(newMsg.id);
                 setSupportMessages(prev => {
-                    if (prev.some(m => m.id === newMsg.id)) return prev;
-                    return [...prev, newMsg];
+                    const i = prev.findIndex(m => m.id === newMsg.id);
+                    if (i === -1) return [...prev, newMsg];
+                    const copy = [...prev];
+                    copy[i] = { ...copy[i], ...newMsg };
+                    return copy;
                 });
 
                 const isReply = newMsg.receiver_id === currentUser.id;
-                if (isReply) {
+                if (isReply && isNew) {
                     if (showSupportChatRef.current) {
                         markMessagesAsRead(currentUser.id, admin.id);
                     } else {
@@ -140,10 +150,11 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                     }
                 }
             });
-            unsub = () => sub.unsubscribe();
+            if (cancelled) sub.unsubscribe();
+            else unsub = () => sub.unsubscribe();
         })();
 
-        return () => unsub?.();
+        return () => { cancelled = true; unsub?.(); };
     }, [currentUser.id]);
 
     // Abre o chat de suporte ao tocar na notificação push de nova mensagem

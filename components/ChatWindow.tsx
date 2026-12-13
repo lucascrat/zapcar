@@ -1,6 +1,9 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Message, UserProfile, UserRole } from '../types';
-import { sendMessage, generateUUID, markMessagesAsRead } from '../services/supabaseClient';
+import { sendMessage, generateUUID, markMessagesAsRead, fetchMessages } from '../services/supabaseClient';
+
+/** De quanto em quanto tempo a conversa aberta é conferida no banco (rede de segurança do tempo real). */
+const CHAT_SYNC_MS = 4000;
 import { soundService } from '../services/soundService';
 import { sendNotification } from '../services/notificationSender';
 
@@ -14,7 +17,30 @@ interface ChatWindowProps {
 
 export const ChatWindow: React.FC<ChatWindowProps> = ({ currentUser, chatPartner, messages, onSendMessage, onBack }) => {
   const [inputText, setInputText] = useState('');
+  const [failedIds, setFailedIds] = useState<Set<string>>(new Set());
+  const [sendingIds, setSendingIds] = useState<Set<string>>(new Set());
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const partnerId = chatPartner?.id;
+
+  // Só as mensagens DESTA conversa, sem repetidas (tempo real + conferência
+  // podem trazer a mesma), em ordem de envio.
+  const conversation = useMemo(() => {
+    if (!partnerId) return [];
+    const byId = new Map<string, Message>();
+    for (const m of messages) {
+      const mine = m.sender_id === currentUser.id && m.receiver_id === partnerId;
+      const theirs = m.sender_id === partnerId && m.receiver_id === currentUser.id;
+      if (mine || theirs) byId.set(m.id, { ...byId.get(m.id), ...m });
+    }
+    return Array.from(byId.values()).sort((a, b) =>
+      new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  }, [messages, partnerId, currentUser.id]);
+
+  // Referência sempre atual para a conferência periódica não precisar reiniciar.
+  const knownIdsRef = useRef<Set<string>>(new Set());
+  knownIdsRef.current = new Set(conversation.map(m => m.id));
+  const onSendRef = useRef(onSendMessage);
+  onSendRef.current = onSendMessage;
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -23,13 +49,61 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ currentUser, chatPartner
   useEffect(() => {
     scrollToBottom();
     // Mark messages as read if they are from the partner and unread
-    if (chatPartner && messages.length > 0) {
-      const hasUnread = messages.some(m => m.sender_id === chatPartner.id && !m.is_read);
-      if (hasUnread) {
-        markMessagesAsRead(currentUser.id, chatPartner.id);
-      }
+    if (partnerId && conversation.some(m => m.sender_id === partnerId && !m.is_read)) {
+      markMessagesAsRead(currentUser.id, partnerId);
     }
-  }, [messages, chatPartner, currentUser.id]);
+  }, [conversation.length, partnerId, currentUser.id]);
+
+  // Rede de segurança: com a conversa aberta, confere o banco a cada poucos
+  // segundos e ao voltar para o app. Se o tempo real perder alguma mensagem
+  // (conexão caiu, celular em segundo plano), ela aparece sem atualizar a página.
+  useEffect(() => {
+    if (!partnerId) return;
+    let stopped = false;
+    let busy = false;
+    const sync = async () => {
+      if (stopped || busy || document.visibilityState === 'hidden') return;
+      busy = true;
+      try {
+        const list = await fetchMessages(currentUser.id, partnerId);
+        if (stopped) return;
+        for (const m of list) {
+          if (!knownIdsRef.current.has(m.id)) {
+            knownIdsRef.current.add(m.id);
+            onSendRef.current(m);
+          }
+        }
+      } finally {
+        busy = false;
+      }
+    };
+    const timer = setInterval(sync, CHAT_SYNC_MS);
+    const onVisible = () => { if (document.visibilityState === 'visible') sync(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', sync);
+    window.addEventListener('focus', sync);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', sync);
+      window.removeEventListener('focus', sync);
+    };
+  }, [partnerId, currentUser.id]);
+
+  const deliver = async (msg: Message) => {
+    setSendingIds(prev => new Set(prev).add(msg.id));
+    setFailedIds(prev => { const n = new Set(prev); n.delete(msg.id); return n; });
+    let ok = false;
+    try {
+      ok = !!(await sendMessage(msg));
+    } catch (e) {
+      console.error("Failed to send message to DB", e);
+    }
+    setSendingIds(prev => { const n = new Set(prev); n.delete(msg.id); return n; });
+    if (!ok) setFailedIds(prev => new Set(prev).add(msg.id));
+    return ok;
+  };
 
   const handleSendText = async () => {
     if (!inputText.trim() || !chatPartner) return;
@@ -51,11 +125,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ currentUser, chatPartner
     setInputText('');
     scrollToBottom();
 
-    try {
-      await sendMessage(newMessage);
-    } catch (e) {
-      console.error("Failed to send message to DB", e);
-    }
+    if (!(await deliver(newMessage))) return;
 
     // Notificação push (FCM) - garante que o destinatário veja a mensagem na
     // tela do celular (barra de notificações/tela bloqueada) mesmo com o app
@@ -104,8 +174,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ currentUser, chatPartner
 
       {/* MESSAGES AREA */}
       <div className="flex-1 overflow-y-auto p-4 bg-gray-50 scrollbar-thin flex flex-col gap-3">
-        {messages.map((msg) => {
+        {conversation.map((msg) => {
           const isMe = msg.sender_id === currentUser.id;
+          const failed = isMe && failedIds.has(msg.id);
+          const sending = isMe && sendingIds.has(msg.id);
 
           return (
             <div key={msg.id} className={`flex w-full ${isMe ? 'justify-end' : 'justify-start'}`}>
@@ -122,10 +194,24 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ currentUser, chatPartner
 
                 {msg.content && <p className="leading-snug break-words">{msg.content}</p>}
 
-                <span className={`text-[10px] block mt-1 text-right font-medium opacity-60 ${isMe ? 'text-gray-300' : 'text-gray-500'}`}>
-                  {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                <span className={`text-[10px] mt-1 font-medium flex items-center justify-end gap-1 ${isMe ? 'text-gray-300' : 'text-gray-500'}`}>
+                  <span className="opacity-60">{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                  {isMe && !failed && (
+                    <span className="material-icons text-[13px] leading-none opacity-80">
+                      {sending ? 'schedule' : msg.is_read ? 'done_all' : 'done'}
+                    </span>
+                  )}
                 </span>
               </div>
+              {failed && (
+                <button
+                  onClick={() => deliver(msg)}
+                  className="self-end ml-1 mb-1 text-[11px] font-bold text-red-600 flex items-center gap-0.5"
+                >
+                  <span className="material-icons text-sm">error</span>
+                  Não enviada · tentar de novo
+                </button>
+              )}
             </div>
           );
         })}

@@ -125,13 +125,15 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
     useEffect(() => {
         fetchAppSettings().then(setSettings);
         let unsubChat: (() => void) | undefined;
-        loadAdminContact().then(cleanup => { unsubChat = cleanup; });
+        let gone = false;
+        loadAdminContact().then(cleanup => { if (gone) cleanup?.(); else unsubChat = cleanup; });
         startGpsWatcher();
         fetchOnlineDrivers().then(drivers => {
             setOnlineDrivers(drivers.filter(d => d.id !== currentUser.id));
         });
 
         return () => {
+            gone = true;
             if (gpsRef.current) navigator.geolocation.clearWatch(gpsRef.current);
             unsubChat?.();
         };
@@ -188,16 +190,23 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
 
             // Notificação em tempo real: se o admin responder com o chat fechado,
             // o motorista precisa saber sem precisar abrir o menu pra checar.
+            const seen = new Set(msgs.map(m => m.id));
             const sub = subscribeToMessages(currentUser.id, (newMsg) => {
                 if (newMsg.sender_id !== admin.id && newMsg.receiver_id !== admin.id) return;
 
+                // Atualização de mensagem já conhecida (ex.: lida): só atualiza, sem contar de novo.
+                const isNew = !seen.has(newMsg.id);
+                seen.add(newMsg.id);
                 setMessages(prev => {
-                    if (prev.some(m => m.id === newMsg.id)) return prev;
-                    return [...prev, newMsg];
+                    const i = prev.findIndex(m => m.id === newMsg.id);
+                    if (i === -1) return [...prev, newMsg];
+                    const copy = [...prev];
+                    copy[i] = { ...copy[i], ...newMsg };
+                    return copy;
                 });
 
                 const isReply = newMsg.receiver_id === currentUser.id;
-                if (isReply) {
+                if (isReply && isNew) {
                     if (showChatRef.current) {
                         markMessagesAsRead(currentUser.id, admin.id);
                     } else {
