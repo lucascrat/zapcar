@@ -1281,245 +1281,144 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                             </div>
                         )}
 
-                        {/* STEP B: VEHICLE SELECTION BOTTOM SHEET */}
-                        {viewState === 'vehicle_select' && (
-                            <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-[32px] shadow-[0_-8px_32px_rgba(0,0,0,0.15)] z-30 overflow-hidden flex flex-col max-h-[60%] animate-slide-up border-t border-gray-200 pb-16">
-                                <div className="p-4 border-b border-gray-200 flex items-center justify-between bg-gray-50">
-                                    <h3 className="text-gray-900 font-bold text-sm pl-2">
+                        {/* STEP B: VEHICLE SELECTION BOTTOM SHEET
+                            Compacto: veículos e cupons cabem sem rolar e o botão de
+                            pedir fica sempre fixo no rodapé (clientes não sabiam que
+                            precisavam rolar para achar o botão). */}
+                        {viewState === 'vehicle_select' && (() => {
+                            const vehicleName = (type: 'car' | 'motorcycle') =>
+                                type === 'car' ? (settings?.car_name || 'Carro') : (settings?.moto_name || 'Moto');
+                            const priceFor = (type: 'car' | 'motorcycle') => {
+                                const base = type === 'car'
+                                    ? (estimates ? estimates.car : (settings?.car_base_price || 0))
+                                    : (estimates ? estimates.motorcycle : (settings?.moto_base_price || 0));
+                                const hasDiscount = !!selectedCoupon && (selectedCoupon.vehicle_type === 'all' || selectedCoupon.vehicle_type === type);
+                                return { base, final: hasDiscount ? Math.max(0, base - selectedCoupon!.discount_value) : base, hasDiscount };
+                            };
+                            const vehicles: Array<{ type: 'car' | 'motorcycle'; icon: string; fallback: string; seats: number; desc: string }> = [
+                                { type: 'car', icon: settings?.car_icon_url || '/images/car_icon_3d.png', fallback: 'https://cdn-icons-png.flaticon.com/512/3097/3097180.png', seats: 4, desc: settings?.car_description || 'Viagem econômica' },
+                                { type: 'motorcycle', icon: settings?.moto_icon_url || '/images/moto_icon_3d.png', fallback: 'https://cdn-icons-png.flaticon.com/512/3233/3233315.png', seats: 1, desc: settings?.moto_description || 'Rapidez e agilidade' },
+                            ];
+                            const selectedType: 'car' | 'motorcycle' = selectedVehicleType === 'motorcycle' ? 'motorcycle' : 'car';
+                            const selectedPrice = priceFor(selectedType);
+                            const isCar = selectedVehicleType === 'car';
+
+                            return (
+                                <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-[28px] shadow-[0_-8px_32px_rgba(0,0,0,0.15)] z-30 flex flex-col max-h-[65%] animate-slide-up border-t border-gray-200">
+                                    <div className="flex justify-center pt-2">
+                                        <div className="w-10 h-1 rounded-full bg-gray-300" />
+                                    </div>
+                                    <h3 className="text-gray-900 font-bold text-sm px-5 pt-2 pb-2">
                                         {serviceMode === 'delivery' ? '📦 Escolha o veículo da entrega' : 'Escolha como viajar'}
                                     </h3>
-                                    <span className="text-[10px] bg-accent-100 text-accent-700 px-2 py-1 rounded-lg font-bold">
-                                        {serviceMode === 'delivery' ? 'Entrega' : 'Opcionais'}
-                                    </span>
-                                </div>
 
-                                <div className="overflow-y-auto p-4 space-y-3 pb-32">
-                                    {/* Available Coupons Section */}
-                                    {coupons.length > 0 && (
-                                        <div className="mb-6">
-                                            <h4 className="text-gray-900 font-black text-[10px] uppercase tracking-widest mb-3 px-1">Cupons Disponíveis</h4>
-                                            <div className="flex overflow-x-auto pb-4 gap-3 snap-x scrollbar-hide -mx-1 px-1">
-                                                {coupons.map((coupon) => (
-                                                    <div
-                                                        key={coupon.id}
-                                                        onClick={() => {
-                                                            if (selectedCoupon?.id === coupon.id) {
-                                                                setSelectedCoupon(null);
-                                                            } else {
-                                                                setSelectedCoupon(coupon);
-                                                            }
-                                                        }}
-                                                        className={`
-                                                            min-w-[150px] w-[150px] snap-start
-                                                            bg-emerald-50/60
-                                                            border-2 rounded-[24px] p-3 cursor-pointer 
-                                                            transition-all active:scale-[0.98] flex flex-col gap-2
-                                                            ${selectedCoupon?.id === coupon.id
-                                                                ? 'border-green-600 shadow-lg shadow-green-100'
-                                                                : 'border-green-100 hover:border-green-200'}
-                                                        `}
-                                                    >
-                                                        {/* Coupon Badge/Image */}
-                                                        <div className="w-10 h-10 rounded-xl overflow-hidden bg-white/80 flex items-center justify-center border border-green-100 shrink-0">
-                                                            {coupon.image_url ? (
-                                                                <img src={coupon.image_url} className="w-full h-full object-cover" />
-                                                            ) : (
-                                                                <span className="material-icons text-green-600 text-xl">local_offer</span>
-                                                            )}
-                                                        </div>
+                                    <div className="overflow-y-auto min-h-0 px-4 space-y-2 pb-2">
+                                        {/* Cupons: uma linha de etiquetas pequenas */}
+                                        {coupons.length > 0 && (
+                                            <div className="flex overflow-x-auto gap-2 scrollbar-hide -mx-4 px-4 pb-1">
+                                                {coupons.map((coupon) => {
+                                                    const active = selectedCoupon?.id === coupon.id;
+                                                    return (
+                                                        <button
+                                                            key={coupon.id}
+                                                            onClick={() => setSelectedCoupon(active ? null : coupon)}
+                                                            className={`shrink-0 flex items-center gap-1.5 pl-2 pr-3 py-1.5 rounded-full border text-xs font-bold transition-colors active:scale-[0.97] ${active
+                                                                ? 'bg-green-600 border-green-600 text-white'
+                                                                : 'bg-emerald-50 border-green-200 text-green-800'}`}
+                                                        >
+                                                            <span className="material-icons text-sm">{active ? 'check_circle' : 'local_offer'}</span>
+                                                            R$ {brl(coupon.discount_value)} OFF
+                                                            <span className={`font-semibold ${active ? 'text-green-100' : 'text-green-600'}`}>
+                                                                · {coupon.vehicle_type === 'all' ? 'Todos' : (coupon.vehicle_type === 'car' ? 'Carro' : 'Moto')}
+                                                            </span>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
 
-                                                        {/* Coupon Info */}
-                                                        <div className="flex-1">
-                                                            <p className="text-gray-900 font-black text-sm leading-tight">
-                                                                R$ {brl(coupon.discount_value)} OFF
-                                                            </p>
-                                                            <p className="text-gray-500 text-[8px] uppercase font-bold tracking-tight mt-0.5 leading-none">
-                                                                Válido para: {coupon.vehicle_type === 'all' ? 'Qualquer veículo' : (coupon.vehicle_type === 'car' ? 'Carro' : 'Moto')}
-                                                            </p>
-                                                        </div>
-
-                                                        {/* Action Row */}
-                                                        <div className="flex items-center gap-2 mt-1">
-                                                            <button
-                                                                className={`flex-1 py-1.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-colors ${selectedCoupon?.id === coupon.id
-                                                                    ? 'bg-green-600 text-white'
-                                                                    : 'bg-white border border-green-200 text-green-700 hover:bg-green-50'
-                                                                    }`}
-                                                            >
-                                                                {selectedCoupon?.id === coupon.id ? 'Aplicado' : 'Aplicar'}
-                                                            </button>
-
-                                                            <div className="w-8 h-8 rounded-xl bg-white border border-red-50 flex items-center justify-center group/del" onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                // If you want actual deletion logic here, otherwise it's just visual.
-                                                                // Since it's in the client dashboard, maybe just a "hide" or "not interested".
-                                                            }}>
-                                                                <span className="material-icons text-gray-300 group-hover/del:text-red-500 text-sm">delete</span>
+                                        {vehicles.map((v) => {
+                                            const selected = selectedVehicleType === v.type;
+                                            const price = priceFor(v.type);
+                                            const tone = v.type === 'car'
+                                                ? { border: 'border-accent-500 bg-accent-50/40', check: 'bg-accent-600', price: 'text-accent-600' }
+                                                : { border: 'border-orange-500 bg-orange-50/40', check: 'bg-orange-500', price: 'text-orange-600' };
+                                            return (
+                                                <div
+                                                    key={v.type}
+                                                    onClick={() => setSelectedVehicleType(v.type)}
+                                                    className={`border-2 ${selected ? tone.border : 'border-gray-200 bg-gray-50'} rounded-2xl px-3 py-2 flex items-center gap-3 cursor-pointer active:scale-[0.99] transition-all`}
+                                                >
+                                                    <div className="relative shrink-0">
+                                                        <img
+                                                            src={v.icon}
+                                                            className="w-11 h-11 object-contain"
+                                                            onError={(e) => (e.currentTarget.src = v.fallback)}
+                                                        />
+                                                        {selected && (
+                                                            <div className={`absolute -top-1 -right-1 ${tone.check} text-white rounded-full w-4 h-4 flex items-center justify-center shadow`}>
+                                                                <span className="material-icons text-[11px]">check</span>
                                                             </div>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex items-center gap-1.5">
+                                                            <h3 className="text-gray-900 font-black text-sm truncate">{vehicleName(v.type)}</h3>
+                                                            <span className="material-icons text-gray-500 text-[12px]">person</span>
+                                                            <span className="text-gray-600 text-xs font-bold">{v.seats}</span>
                                                         </div>
+                                                        <p className="text-gray-500 text-[11px] truncate">{v.desc}</p>
                                                     </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {/* Car Option */}
-                                    <div
-                                        onClick={() => setSelectedVehicleType('car')}
-                                        className={`bg-gray-100 border-2 ${selectedVehicleType === 'car' ? 'border-accent-500 bg-accent-50/30' : 'border-gray-200'} rounded-2xl p-4 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all group shadow-sm`}
-                                    >
-                                        <div className="flex items-center gap-4">
-                                            <div className="relative">
-                                                <img
-                                                    src={settings?.car_icon_url || "/images/car_icon_3d.png"}
-                                                    className="w-16 h-16 object-contain drop-shadow-lg group-hover:scale-110 transition-transform"
-                                                    onError={(e) => (e.currentTarget.src = 'https://cdn-icons-png.flaticon.com/512/3097/3097180.png')}
-                                                />
-                                                {selectedVehicleType === 'car' && (
-                                                    <div className="absolute -top-1 -right-1 bg-accent-600 text-white rounded-full p-0.5 shadow-md">
-                                                        <span className="material-icons text-[12px]">check</span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                            <div>
-                                                <div className="flex items-center gap-2">
-                                                    <h3 className="text-gray-900 font-black text-sm">{settings?.car_name || 'Mob Comum'}</h3>
-                                                    <span className="material-icons text-gray-500 text-[10px]">person</span>
-                                                    <span className="text-gray-600 text-xs font-bold">4</span>
-                                                </div>
-                                                <p className="text-gray-600 text-[10px] uppercase font-black tracking-tighter">{settings?.car_description || 'Viagem econômica'}</p>
-                                            </div>
-                                        </div>
-                                        <div className="text-right">
-                                            {(() => {
-                                                const basePrice = estimates ? estimates.car : (settings?.car_base_price || 0);
-                                                let finalPrice = basePrice;
-                                                const hasDiscount = selectedCoupon && (selectedCoupon.vehicle_type === 'all' || selectedCoupon.vehicle_type === 'car');
-
-                                                if (hasDiscount) {
-                                                    const disc = selectedCoupon.discount_value;
-                                                    finalPrice = Math.max(0, basePrice - disc);
-                                                }
-
-                                                return (
-                                                    <>
-                                                        {hasDiscount && (
-                                                            <p className="text-gray-400 line-through text-[10px] font-bold">R$ {brl(basePrice)}</p>
+                                                    <div className="text-right shrink-0">
+                                                        {price.hasDiscount && (
+                                                            <p className="text-gray-400 line-through text-[10px] font-bold leading-none">R$ {brl(price.base)}</p>
                                                         )}
-                                                        <p className="text-accent-600 font-black text-lg">R$ {brl(finalPrice)}</p>
-                                                    </>
-                                                );
-                                            })()}
-                                        </div>
+                                                        <p className={`${tone.price} font-black text-base leading-tight`}>R$ {brl(price.final)}</p>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
 
-                                    {/* Moto Option */}
-                                    <div
-                                        onClick={() => setSelectedVehicleType('motorcycle')}
-                                        className={`bg-gray-100 border-2 ${selectedVehicleType === 'motorcycle' ? 'border-orange-500 bg-orange-50/30' : 'border-gray-200'} rounded-2xl p-4 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all group shadow-sm`}
-                                    >
-                                        <div className="flex items-center gap-4">
-                                            <div className="relative">
-                                                <img
-                                                    src={settings?.moto_icon_url || "/images/moto_icon_3d.png"}
-                                                    className="w-16 h-16 object-contain drop-shadow-lg group-hover:scale-110 transition-transform"
-                                                    onError={(e) => (e.currentTarget.src = 'https://cdn-icons-png.flaticon.com/512/3233/3233315.png')}
-                                                />
-                                                {selectedVehicleType === 'motorcycle' && (
-                                                    <div className="absolute -top-1 -right-1 bg-orange-500 text-white rounded-full p-0.5 shadow-md">
-                                                        <span className="material-icons text-[12px]">check</span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                            <div>
-                                                <div className="flex items-center gap-2">
-                                                    <h3 className="text-gray-900 font-black text-sm">{settings?.moto_name || 'Mob Moto'}</h3>
-                                                    <span className="material-icons text-gray-500 text-[10px]">person</span>
-                                                    <span className="text-gray-600 text-xs font-bold">1</span>
-                                                </div>
-                                                <p className="text-gray-600 text-[10px] uppercase font-black tracking-tighter">{settings?.moto_description || 'Rapidez e agilidade'}</p>
-                                            </div>
-                                        </div>
-                                        <div className="text-right">
-                                            {(() => {
-                                                const basePrice = estimates ? estimates.motorcycle : (settings?.moto_base_price || 0);
-                                                let finalPrice = basePrice;
-                                                const hasDiscount = selectedCoupon && (selectedCoupon.vehicle_type === 'all' || selectedCoupon.vehicle_type === 'motorcycle');
-
-                                                if (hasDiscount) {
-                                                    const disc = selectedCoupon.discount_value;
-                                                    finalPrice = Math.max(0, basePrice - disc);
-                                                }
-
-                                                return (
-                                                    <>
-                                                        {hasDiscount && (
-                                                            <p className="text-gray-400 line-through text-[10px] font-bold">R$ {brl(basePrice)}</p>
-                                                        )}
-                                                        <p className="text-orange-600 font-black text-lg">R$ {brl(finalPrice)}</p>
-                                                    </>
-                                                );
-                                            })()}
-                                        </div>
-                                    </div>
-
-
-
-                                    {/* Payment Method Selector */}
-                                    <button
-                                        onClick={() => {
-                                            // Toggle payment selector
-                                            const methods: Array<'cash' | 'pix' | 'card' | 'coins'> = ['cash', 'pix', 'card', 'coins'];
-                                            const currentIndex = methods.indexOf(paymentMethod);
-                                            const nextIndex = (currentIndex + 1) % methods.length;
-                                            setPaymentMethod(methods[nextIndex]);
-                                        }}
-                                        className="flex items-center gap-3 py-2 px-1 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer active:scale-[0.98]"
-                                    >
-                                        <div className={`w-6 h-6 rounded flex items-center justify-center ${paymentMethod === 'cash' ? 'bg-green-100' :
-                                            paymentMethod === 'pix' ? 'bg-teal-100' :
-                                                paymentMethod === 'card' ? 'bg-blue-100' :
-                                                    'bg-brand-100'
-                                            }`}>
-                                            <span className={`material-icons text-xs ${paymentMethod === 'cash' ? 'text-green-600' :
+                                    {/* Rodapé fixo: pagamento + botão de pedir, sempre visível */}
+                                    <div className="px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-gray-100 bg-white space-y-2">
+                                        <button
+                                            onClick={() => {
+                                                const methods: Array<'cash' | 'pix' | 'card' | 'coins'> = ['cash', 'pix', 'card', 'coins'];
+                                                setPaymentMethod(methods[(methods.indexOf(paymentMethod) + 1) % methods.length]);
+                                            }}
+                                            className="w-full flex items-center gap-2 py-1 px-1 rounded-lg active:bg-gray-100"
+                                        >
+                                            <span className={`material-icons text-base ${paymentMethod === 'cash' ? 'text-green-600' :
                                                 paymentMethod === 'pix' ? 'text-teal-600' :
-                                                    paymentMethod === 'card' ? 'text-blue-600' :
-                                                        'text-brand-700'
-                                                }`}>
-                                                {paymentMethod === 'cash' ? 'attach_money' :
-                                                    paymentMethod === 'pix' ? 'pix' :
-                                                        paymentMethod === 'card' ? 'credit_card' :
-                                                            'stars'}
+                                                    paymentMethod === 'card' ? 'text-blue-600' : 'text-brand-700'}`}>
+                                                {paymentMethod === 'cash' ? 'attach_money' : paymentMethod === 'pix' ? 'pix' : paymentMethod === 'card' ? 'credit_card' : 'stars'}
                                             </span>
-                                        </div>
-                                        <div className="flex-1 text-left">
-                                            <p className="text-gray-900 font-bold text-xs">
-                                                {paymentMethod === 'cash' ? 'Dinheiro' :
-                                                    paymentMethod === 'pix' ? 'PIX' :
-                                                        paymentMethod === 'card' ? 'Cartão' :
-                                                            'Moedas do App'}
-                                            </p>
-                                            <p className="text-gray-600 text-[10px]">
-                                                {paymentMethod === 'coins'
-                                                    ? `Saldo: ${coinsLabel(currentUser.wallet_coins)} • Toque para trocar`
-                                                    : 'Forma de pagamento • Toque para trocar'}
-                                            </p>
-                                        </div>
-                                        <span className="material-icons text-gray-400 text-sm">sync</span>
-                                    </button>
+                                            <span className="text-gray-900 font-bold text-xs">
+                                                {paymentMethod === 'cash' ? 'Dinheiro' : paymentMethod === 'pix' ? 'PIX' : paymentMethod === 'card' ? 'Cartão' : 'Moedas do App'}
+                                            </span>
+                                            <span className="text-gray-500 text-[11px] flex-1 text-left truncate">
+                                                {paymentMethod === 'coins' ? `· Saldo: ${coinsLabel(currentUser.wallet_coins)}` : ''}
+                                            </span>
+                                            <span className="text-gray-500 text-[11px] font-semibold">Trocar</span>
+                                            <span className="material-icons text-gray-400 text-sm">sync</span>
+                                        </button>
 
-                                    {/* Main Action Button - BIGGER with more padding */}
-                                    <button
-                                        onClick={() => handleRequestRide(selectedVehicleType)}
-                                        className={`w-full ${selectedVehicleType === 'car' ? 'bg-accent-500 hover:bg-accent-600 text-accent-ink' : 'bg-orange-500 hover:bg-orange-600 text-white'} py-5 rounded-2xl font-black text-base shadow-xl active:scale-[0.98] transition-all mb-24`}
-                                    >
-                                        {serviceMode === 'delivery'
-                                            ? `Pedir Entrega de ${selectedVehicleType === 'car' ? (settings?.car_name || 'CARRO') : (settings?.moto_name || 'MOTO')}`
-                                            : `Confirmar ${selectedVehicleType === 'car' ? (settings?.car_name || 'CARRO') : (settings?.moto_name || 'MOTO')}`}
-                                    </button>
+                                        <button
+                                            onClick={() => handleRequestRide(selectedVehicleType)}
+                                            className={`w-full ${isCar ? 'bg-accent-500 hover:bg-accent-600 text-accent-ink' : 'bg-orange-500 hover:bg-orange-600 text-white'} py-4 rounded-2xl font-black text-base shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2`}
+                                        >
+                                            <span>
+                                                {serviceMode === 'delivery'
+                                                    ? `Pedir entrega de ${vehicleName(selectedType)}`
+                                                    : `Pedir ${vehicleName(selectedType)}`}
+                                            </span>
+                                            <span className="opacity-80">· R$ {brl(selectedPrice.final)}</span>
+                                        </button>
+                                    </div>
                                 </div>
-                            </div>
-                        )}
+                            );
+                        })()}
                     </div>
                 </div>
             )}
