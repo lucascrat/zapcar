@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { brl, coinsLabel } from '../utils/format';
+import { getBestPosition } from '../utils/bestPosition';
 import { UserProfile, UserRole, Ride, DriverStatus, AppSettings, Coupon, Message } from '../types';
 import { fetchOnlineDrivers, createRideRequest, fetchActiveRide, fetchRideById, subscribeToRides, fetchAppSettings, cancelRide, subscribeToProfiles, fetchAvailableCoupons, useCoupon, updateUserProfile, supabase, fetchUserProfile, fetchAdminContact, fetchMessages, subscribeToMessages, markMessagesAsRead } from '../services/supabaseClient';
 import { notifyNextDriver } from '../services/sequentialNotifications';
@@ -186,12 +187,13 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
         if (!isManualOrigin.current && isOriginPlaceholder(currentAddress)) {
             if (userLocation) fillOriginFromLocation(userLocation.lat, userLocation.lng, { force: true });
             if (navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition((pos) => {
-                    applyGpsFix(pos);
-                }, (err) => {
-                    console.warn('Erro ao obter localização:', err);
-                    if (!userLocation) setCurrentAddress(prev => isOriginPlaceholder(prev) ? '' : prev);
-                }, { enableHighAccuracy: true, timeout: 10000 });
+                // Acompanha o GPS por alguns segundos e fica com a leitura mais precisa.
+                getBestPosition({ onProgress: (pos) => applyGpsFix(pos) })
+                    .then((pos) => applyGpsFix(pos))
+                    .catch((err) => {
+                        console.warn('Erro ao obter localização:', err);
+                        if (!userLocation) setCurrentAddress(prev => isOriginPlaceholder(prev) ? '' : prev);
+                    });
             }
         }
     };
@@ -221,6 +223,9 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     const geocodeSeq = useRef(0);
     // Última leitura de GPS aceita (null = ainda só temos a posição salva no perfil).
     const gpsFix = useRef<{ lat: number; lng: number; accuracy: number; at: number } | null>(null);
+    // Margem (m) da leitura atual, para o aviso e o círculo no mapa.
+    const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
+    const [showGpsHelp, setShowGpsHelp] = useState(false);
 
     // Preenche a partida com o endereço da localização do cliente, a menos
     // que ele tenha digitado/escolhido outra partida (resetManual = botão do GPS).
@@ -251,6 +256,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
             if (meters <= fix.accuracy) return;
         }
         gpsFix.current = fix;
+        setGpsAccuracy(fix.accuracy);
         setUserLocation({ lat, lng });
         const sharper = !prev || fix.accuracy < prev.accuracy * 0.6;
         fillOriginFromLocation(lat, lng, { force: sharper || opts.resetManual, resetManual: opts.resetManual });
@@ -373,7 +379,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                 // Sem GPS agora: o efeito de partida usa a última localização
                 // conhecida (é ela que vai como ponto de partida).
                 console.warn('Erro ao obter localização:', err);
-            }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+            }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
         }
         const profileSub = subscribeToProfiles(() => fetchOnlineDrivers().then(setDrivers));
         const rideSub = subscribeToRides(currentUser.id, 'client', async (updatedRide) => {
@@ -578,6 +584,13 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
             if (!isManualOrigin.current && !gpsFix.current) {
                 notify("Ainda estamos buscando sua localização. Aguarde um instante ou escolha o endereço de partida na lista.");
                 return;
+            }
+
+            // Localização muito aproximada: o motorista pode ir ao lugar errado.
+            if (!isManualOrigin.current && gpsAccuracy != null && gpsAccuracy > 300) {
+                const margem = gpsAccuracy >= 1000 ? `${(gpsAccuracy / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(gpsAccuracy)} m`;
+                const ok = window.confirm(`Sua localização está aproximada (margem de ${margem}).\n\nPartida: ${currentAddress}\n\nSe não for aqui, toque em Cancelar e escolha a partida na lista. Pedir mesmo assim?`);
+                if (!ok) return;
             }
 
             if (!destination) {
@@ -871,8 +884,9 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                         <div className="px-4 space-y-4">
                             {/* Card do Mapa */}
                             <div className="chegoja-map-card rounded-3xl overflow-hidden shadow-lg h-52 relative bg-gray-200">
-                                <AppMap drivers={drivers} userLocation={userLocation} onMarkerClick={onStartChat} settings={settings} />
+                                <AppMap drivers={drivers} userLocation={userLocation} userAccuracy={gpsAccuracy} onMarkerClick={onStartChat} settings={settings} />
                             </div>
+
 
                             {/* Barra de Busca "Para onde vamos?" */}
                             <button
@@ -1103,12 +1117,12 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                                             else setCurrentAddress('');
                                                         };
                                                         if (!navigator.geolocation) { fallback(); return; }
-                                                        navigator.geolocation.getCurrentPosition((pos) => {
-                                                            applyGpsFix(pos, { resetManual: true });
-                                                        }, (err) => {
-                                                            console.warn('Erro ao atualizar localização:', err);
-                                                            fallback();
-                                                        }, { enableHighAccuracy: true, timeout: 10000 });
+                                                        getBestPosition({ onProgress: (pos) => applyGpsFix(pos, { resetManual: true }) })
+                                                            .then((pos) => applyGpsFix(pos, { resetManual: true }))
+                                                            .catch((err) => {
+                                                                console.warn('Erro ao atualizar localização:', err);
+                                                                fallback();
+                                                            });
                                                     }}
                                                     className="w-6 h-6 rounded-full bg-accent-50 flex items-center justify-center hover:bg-accent-100 transition shrink-0"
                                                     title="Atualizar localização"
@@ -1223,6 +1237,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                         <AppMap
                             drivers={drivers.filter(d => d.vehicle_type === selectedVehicleType)}
                             userLocation={userLocation}
+                            userAccuracy={isManualOrigin.current ? null : gpsAccuracy}
                             settings={settings}
                             showRoute={true}
                             routeOrigin={userLocation}
