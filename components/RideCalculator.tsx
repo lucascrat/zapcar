@@ -208,7 +208,7 @@ export const RideCalculator: React.FC<RideCalculatorProps> = ({ currentUser, onC
     };
 
     return (
-        <div className="fixed inset-0 z-[100] bg-black/95 flex flex-col items-center justify-center p-4 animate-fade-in">
+        <div className="fixed inset-0 z-[100] bg-slate-50 flex flex-col items-center justify-center p-4 animate-fade-in">
             <div className="w-full max-w-md bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
                 {/* Header */}
                 <div className="bg-whatsapp-green p-4 flex justify-between items-center text-white shrink-0">
@@ -216,7 +216,7 @@ export const RideCalculator: React.FC<RideCalculatorProps> = ({ currentUser, onC
                         <span className="material-icons">calculate</span>
                         <span className="font-bold text-lg">Simular Corrida</span>
                     </div>
-                    <button onClick={onClose} className="hover:bg-white/20 p-1 rounded-full transition">
+                    <button onClick={onClose} className="hover:bg-slate-100 p-1 rounded-full transition">
                         <span className="material-icons">close</span>
                     </button>
                 </div>

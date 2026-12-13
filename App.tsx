@@ -1548,7 +1548,7 @@ export default function App() {
 
         {/* PLANS OVERLAY */}
         {showPlans && currentUser && (
-          <div className="absolute inset-0 z-[100] bg-black/90 animate-fade-in flex flex-col">
+          <div className="absolute inset-0 z-[100] bg-slate-50 animate-fade-in flex flex-col">
             <div className="flex-1 overflow-y-auto">
               <DriverSubscription currentUser={currentUser} onClose={() => setShowPlans(false)} />
             </div>

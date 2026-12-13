@@ -46,6 +46,26 @@ const BingoHighlightCard: React.FC<{ onClick: () => void }> = ({ onClick }) => (
     </button>
 );
 
+// Destinos recentes do PRÓPRIO cliente (a tabela global de endereços misturaria
+// os de todo mundo).
+const searchMyAddresses = async (clientId: string, query: string) => {
+    let request = supabase.from('rides')
+        .select('destination_address, destination_lat, destination_lng')
+        .eq('client_id', clientId)
+        .order('created_at', { ascending: false })
+        .limit(50);
+    const term = query.trim().replace(/[%_]/g, '');
+    if (term) request = request.ilike('destination_address', `%${term}%`);
+    const { data } = await request;
+    const unique = new Map<string, { address: string; lat: number; lng: number }>();
+    (data || []).forEach((r: any) => {
+        if (r.destination_address && r.destination_lat && !unique.has(r.destination_address)) {
+            unique.set(r.destination_address, { address: r.destination_address, lat: r.destination_lat, lng: r.destination_lng });
+        }
+    });
+    return { data: Array.from(unique.values()).slice(0, 5) };
+};
+
 export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     currentUser,
     onStartChat,
@@ -148,7 +168,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
         setActiveField(field);
 
         // Load recent addresses from history
-        const { data: historyData } = await supabase.rpc('search_address_history', { p_query: '' });
+        const { data: historyData } = await searchMyAddresses(currentUser.id, '');
         if (historyData && historyData.length > 0) {
             const formattedHistory = historyData.slice(0, 5).map((item: any) => ({
                 description: item.address,
@@ -458,7 +478,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
         setActiveField(field);
 
         // 1. Search in History (Supabase RPC)
-        const { data: historyData } = await supabase.rpc('search_address_history', { p_query: query });
+        const { data: historyData } = await searchMyAddresses(currentUser.id, query);
         const historySuggestions = (historyData || []).map((item: any) => ({
             description: item.address,
             place_id: `history_${item.lat}_${item.lng}`,
@@ -542,7 +562,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
 
             // Aplicar desconto do cupom se válido
             if (selectedCoupon && (selectedCoupon.vehicle_type === 'all' || selectedCoupon.vehicle_type === type)) {
-                discountAmount = selectedCoupon.discount_value;
+                discountAmount = Math.min(selectedCoupon.discount_value, originalPrice);
                 finalPrice = Math.max(0, originalPrice - discountAmount);
             }
 

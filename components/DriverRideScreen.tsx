@@ -133,7 +133,7 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
     const [speedKmh, setSpeedKmh] = useState<number>(0);
 
     return (
-        <div className="fixed inset-0 z-[100] bg-[#0b141a] overflow-hidden">
+        <div className="fixed inset-0 z-[100] bg-white overflow-hidden">
             {/* Main Map View */}
             <div className="absolute inset-0 z-0">
                 <AppMap
@@ -155,9 +155,9 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
 
             {/* Top Navigation Bar */}
             <div className="absolute top-0 left-0 right-0 z-[110] p-3 pt-safe pointer-events-none">
-                <div className="bg-[#005a4e]/95 backdrop-blur-md rounded-[22px] p-4 shadow-xl flex items-center gap-4 border border-white/10 pointer-events-auto">
-                    <div className="bg-white/10 p-3 rounded-xl flex items-center justify-center">
-                        <span className="material-icons text-white text-4xl leading-none">
+                <div className="bg-[#005a4e]/95 backdrop-blur-md rounded-[22px] p-4 shadow-xl flex items-center gap-4 border border-slate-200 pointer-events-auto">
+                    <div className="bg-slate-100 p-3 rounded-xl flex items-center justify-center">
+                        <span className="material-icons text-slate-900 text-4xl leading-none">
                             {routeStep?.maneuver?.includes('left') ? 'turn_left' :
                                 routeStep?.maneuver?.includes('right') ? 'turn_right' :
                                     'straight'}
@@ -165,13 +165,13 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                     </div>
                     <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
-                            <span className="text-white text-2xl font-black">{routeInfo?.distance || '--'}</span>
+                            <span className="text-slate-900 text-2xl font-black">{routeInfo?.distance || '--'}</span>
                         </div>
-                        <p className="text-white/80 text-sm font-bold truncate tracking-tight">
+                        <p className="text-slate-600 text-sm font-bold truncate tracking-tight">
                             {routeStep?.instruction || (isGoingToClient ? ride.origin_address : ride.destination_address)}
                         </p>
                     </div>
-                    <div className="bg-white/5 w-10 h-10 rounded-full flex items-center justify-center text-white/70">
+                    <div className="bg-slate-100 w-10 h-10 rounded-full flex items-center justify-center text-slate-600">
                         <span className="material-icons text-xl">mic</span>
                     </div>
                 </div>
@@ -181,7 +181,7 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
             <div className="absolute left-3 top-32 z-20 pointer-events-none">
                 <div className="bg-white/90 backdrop-blur-sm rounded-lg p-1.5 px-2 shadow-lg border border-gray-200 flex flex-col items-center">
                     <span className="text-black font-black text-xl leading-none">{Math.max(0, speedKmh)}</span>
-                    <span className="text-gray-400 text-[7px] font-black uppercase">km/h</span>
+                    <span className="text-slate-500 text-[7px] font-black uppercase">km/h</span>
                 </div>
             </div>
 
@@ -189,22 +189,22 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
             <div className="absolute right-3 top-1/2 -translate-y-1/2 flex flex-col gap-2.5 z-20">
                 <button
                     onClick={() => setSpeakEnabled(s => !s)}
-                    className="w-10 h-10 bg-black/70 backdrop-blur-sm rounded-full flex items-center justify-center text-white/80 border border-white/10 active:scale-90 transition"
+                    className="w-10 h-10 bg-black/70 backdrop-blur-sm rounded-full flex items-center justify-center text-white/80 border border-slate-200 active:scale-90 transition"
                 >
                     <span className="material-icons text-lg">{speakEnabled ? 'volume_up' : 'volume_off'}</span>
                 </button>
                 <button
                     onClick={() => setFollowCamera(f => !f)}
-                    className="w-10 h-10 bg-black/70 backdrop-blur-sm rounded-full flex items-center justify-center text-white/80 border border-white/10 active:scale-90 transition"
+                    className="w-10 h-10 bg-black/70 backdrop-blur-sm rounded-full flex items-center justify-center text-white/80 border border-slate-200 active:scale-90 transition"
                 >
                     <span className="material-icons text-lg">{followCamera ? 'my_location' : 'location_disabled'}</span>
                 </button>
             </div>
 
             {/* Bottom Panel - Reorganized and Tightened */}
-            <div className="absolute bottom-0 left-0 right-0 z-[120] bg-[#0b141a] rounded-t-[32px] shadow-[0_-15px_40px_rgba(0,0,0,0.8)] border-t border-white/5 pb-safe animate-slide-up">
+            <div className="absolute bottom-0 left-0 right-0 z-[120] bg-white rounded-t-[32px] shadow-[0_-15px_40px_rgba(0,0,0,0.8)] border-t border-slate-200 pb-safe animate-slide-up">
                 <div className="px-5 pt-1 pb-2 space-y-2">
-                    <div className="w-10 h-0.5 bg-white/10 rounded-full mx-auto mb-1"></div>
+                    <div className="w-10 h-0.5 bg-slate-100 rounded-full mx-auto mb-1"></div>
 
                     {/* Badge de Entrega (quando a solicitação é entrega de pacote, não corrida) */}
                     {ride.is_delivery && (
@@ -215,24 +215,24 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                     )}
 
                     {/* Taxímetro em Destaque - More Compact */}
-                    <div className="bg-[#121212]/90 border border-white/10 rounded-[18px] p-3 flex items-center justify-between shadow-inner">
+                    <div className="bg-white border border-slate-200 rounded-[18px] p-3 flex items-center justify-between shadow-inner">
                         <div className="flex flex-col">
                             <span className="text-gray-500 text-[8px] font-black uppercase tracking-widest">{ride.is_delivery ? 'Valor da Entrega' : 'Valor da Corrida'}</span>
                             <div className="flex items-baseline gap-1">
                                 <span className="text-whatsapp-green text-xl font-black">R$</span>
-                                <span className="text-white text-3xl font-black tracking-tighter">
+                                <span className="text-slate-900 text-3xl font-black tracking-tighter">
                                     {(ride.estimated_price || 0).toFixed(2)}
                                 </span>
                             </div>
                         </div>
                         <div className="flex items-center gap-2">
-                            <div className="bg-white/5 h-10 w-[1px]"></div>
+                            <div className="bg-slate-100 h-10 w-[1px]"></div>
                             <div className="flex flex-col items-center justify-center">
                                 <span className="text-whatsapp-green text-sm font-black leading-none text-center whitespace-pre-wrap">{routeInfo?.duration || '--'}</span>
                                 <span className="text-gray-500 text-[9px] font-black uppercase tracking-widest mt-1">Tempo</span>
                             </div>
                             <div className="flex flex-col items-start px-1">
-                                <span className="text-white text-xs font-bold leading-none">{routeInfo?.distance || '--'}</span>
+                                <span className="text-slate-900 text-xs font-bold leading-none">{routeInfo?.distance || '--'}</span>
                                 <span className="text-gray-500 text-[7px] font-black uppercase tracking-tighter">Falta</span>
                             </div>
                         </div>
@@ -240,7 +240,7 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
 
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-lg overflow-hidden border border-white/10">
+                            <div className="w-8 h-8 rounded-lg overflow-hidden border border-slate-200">
                                 <img
                                     src={ride.client?.avatar_url || `https://ui-avatars.com/api/?name=${ride.client?.username}`}
                                     className="w-full h-full object-cover"
@@ -248,14 +248,14 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                                 />
                             </div>
                             <div>
-                                <h4 className="text-white font-bold text-xs leading-none mb-0.5">{ride.client?.username}</h4>
+                                <h4 className="text-slate-900 font-bold text-xs leading-none mb-0.5">{ride.client?.username}</h4>
                                 <span className="text-gray-500 text-[8px] font-medium uppercase tracking-wider">{ride.is_delivery ? 'Remetente' : 'Passageiro'}</span>
                             </div>
                         </div>
                         <div className="flex gap-2">
                             <button
                                 onClick={() => setShowMessagePopup(true)}
-                                className="w-9 h-9 bg-white/5 text-white rounded-lg flex items-center justify-center border border-white/5 active:scale-95 transition"
+                                className="w-9 h-9 bg-slate-100 text-slate-900 rounded-lg flex items-center justify-center border border-slate-200 active:scale-95 transition"
                             >
                                 <span className="material-icons text-lg">chat</span>
                             </button>
@@ -265,7 +265,7 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                                     if (phone) window.open(`https://wa.me/55${phone}`, '_blank');
                                     else window.open(`tel:${ride.client?.phone}`);
                                 }}
-                                className="w-9 h-9 bg-white/5 text-whatsapp-green rounded-lg flex items-center justify-center border border-white/5 active:scale-95 transition"
+                                className="w-9 h-9 bg-slate-100 text-whatsapp-green rounded-lg flex items-center justify-center border border-slate-200 active:scale-95 transition"
                             >
                                 <span className="material-icons text-lg">call</span>
                             </button>
@@ -275,7 +275,7 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                     <div className="grid grid-cols-2 gap-2">
                         <button
                             onClick={onMinimize}
-                            className="py-3 bg-white/5 text-gray-400 font-bold rounded-xl border border-white/5 active:scale-95 text-[9px] uppercase tracking-widest"
+                            className="py-3 bg-slate-100 text-slate-500 font-bold rounded-xl border border-slate-200 active:scale-95 text-[9px] uppercase tracking-widest"
                         >
                             Minimizar
                         </button>
@@ -297,12 +297,12 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                         ) : ride.status === 'finished' ? (
                             <div className="col-span-2 space-y-3 animate-slide-up">
                                 <div className="bg-green-600/20 p-4 rounded-2xl border border-green-500/30 text-center">
-                                    <h3 className="text-white font-black text-lg uppercase leading-none mb-1">Finalizada</h3>
+                                    <h3 className="text-slate-900 font-black text-lg uppercase leading-none mb-1">Finalizada</h3>
                                     <p className="text-green-400 text-[10px] font-bold uppercase tracking-widest">Pagamento Confirmado</p>
                                 </div>
                                 <button
                                     onClick={() => onStatusUpdate('finished_ack' as any)}
-                                    className="w-full py-4 bg-white/10 text-white font-black rounded-2xl active:scale-95 text-[11px] uppercase tracking-widest"
+                                    className="w-full py-4 bg-slate-100 text-slate-900 font-black rounded-2xl active:scale-95 text-[11px] uppercase tracking-widest"
                                 >
                                     Fechar e Voltar
                                 </button>
@@ -310,14 +310,14 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                         ) : (
                             ride.status === 'waiting_payment' ? (
                                 <div className="col-span-2 space-y-3 animate-slide-up">
-                                    <div className="bg-white/5 p-3 px-4 rounded-2xl border border-white/10 flex items-center justify-between">
+                                    <div className="bg-slate-100 p-3 px-4 rounded-2xl border border-slate-200 flex items-center justify-between">
                                         <div>
                                             <p className="text-gray-500 text-[8px] uppercase font-black tracking-widest">Cobrar do Cliente</p>
                                             <p className="text-whatsapp-green font-black text-2xl">R$ {brl(ride.estimated_price)}</p>
                                         </div>
                                         <div className="text-right">
                                             <p className="text-gray-500 text-[8px] uppercase font-black tracking-widest">Método</p>
-                                            <p className="text-white font-black text-xs uppercase">
+                                            <p className="text-slate-900 font-black text-xs uppercase">
                                                 {ride.payment_method === 'pix' ? 'PIX' :
                                                     ride.payment_method === 'card' ? 'Cartão' : 'Dinheiro'}
                                             </p>
@@ -366,9 +366,9 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
             {/* MESSAGE POPUP OVERLAY */}
             {showMessagePopup && (
                 <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-end justify-center animate-fade-in">
-                    <div className="w-full max-w-lg bg-[#1f2c34] rounded-t-[40px] max-h-[85vh] flex flex-col animate-slide-up border-t border-white/10 shadow-2xl">
+                    <div className="w-full max-w-lg bg-slate-50 rounded-t-[40px] max-h-[85vh] flex flex-col animate-slide-up border-t border-slate-200 shadow-2xl">
                         {/* Popup Header */}
-                        <div className="flex items-center justify-between p-6 border-b border-white/5">
+                        <div className="flex items-center justify-between p-6 border-b border-slate-200">
                             <div className="flex items-center gap-4">
                                 <div className="w-12 h-12 rounded-2xl overflow-hidden border-2 border-whatsapp-green">
                                     <img
@@ -378,13 +378,13 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                                     />
                                 </div>
                                 <div>
-                                    <h4 className="text-white font-bold text-lg">{ride.client?.username}</h4>
+                                    <h4 className="text-slate-900 font-bold text-lg">{ride.client?.username}</h4>
                                     <p className="text-whatsapp-green text-xs font-black uppercase tracking-widest">Chat com Cliente</p>
                                 </div>
                             </div>
                             <button
                                 onClick={handleClosePopup}
-                                className="w-10 h-10 bg-white/5 rounded-full flex items-center justify-center text-gray-400"
+                                className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-500"
                             >
                                 <span className="material-icons">close</span>
                             </button>
@@ -394,7 +394,7 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                         <div className="flex-1 overflow-y-auto p-6 space-y-4 min-h-[300px]">
                             {popupMessages.length === 0 ? (
                                 <div className="text-center text-gray-500 py-20 flex flex-col items-center">
-                                    <div className="bg-white/5 w-20 h-20 rounded-full flex items-center justify-center mb-4">
+                                    <div className="bg-slate-100 w-20 h-20 rounded-full flex items-center justify-center mb-4">
                                         <span className="material-icons text-5xl opacity-20">chat_bubble</span>
                                     </div>
                                     <p className="font-bold">Nenhuma mensagem ainda</p>
@@ -408,7 +408,7 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                                         <div
                                             className={`max-w-[85%] px-5 py-3 rounded-[24px] shadow-lg ${msg.sender_id === driver.id
                                                 ? 'bg-whatsapp-green text-black rounded-tr-sm'
-                                                : 'bg-white/10 text-white rounded-tl-sm'
+                                                : 'bg-slate-100 text-slate-900 rounded-tl-sm'
                                                 }`}
                                         >
                                             <p className="text-[15px] font-medium leading-relaxed">{msg.content}</p>
@@ -423,7 +423,7 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                         </div>
 
                         {/* Quick Reply Input */}
-                        <div className="p-6 border-t border-white/5 bg-[#1f2c34]">
+                        <div className="p-6 border-t border-slate-200 bg-slate-50">
                             <div className="flex gap-3 mb-4 overflow-x-auto pb-2 -mx-2 px-2 no-scrollbar">
                                 {['Já estou chegando!', 'Aguarde um momento', 'Pode descer', 'Obrigado!'].map(quick => (
                                     <button
@@ -432,7 +432,7 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                                             setReplyText(quick);
                                             setTimeout(handleSendReply, 100);
                                         }}
-                                        className="bg-white/5 text-white/70 px-4 py-2 rounded-xl text-xs whitespace-nowrap border border-white/5 hover:bg-white/10 transition active:scale-95"
+                                        className="bg-slate-100 text-slate-600 px-4 py-2 rounded-xl text-xs whitespace-nowrap border border-slate-200 hover:bg-slate-100 transition active:scale-95"
                                     >
                                         {quick}
                                     </button>
@@ -445,7 +445,7 @@ export const DriverRideScreen: React.FC<DriverRideScreenProps> = ({ ride, driver
                                     onChange={(e) => setReplyText(e.target.value)}
                                     onKeyDown={(e) => e.key === 'Enter' && handleSendReply()}
                                     placeholder="Escreva sua mensagem..."
-                                    className="flex-1 bg-white/5 text-white px-5 py-4 rounded-2xl outline-none focus:ring-2 ring-whatsapp-green/40 border border-white/5"
+                                    className="flex-1 bg-slate-100 text-slate-900 px-5 py-4 rounded-2xl outline-none focus:ring-2 ring-whatsapp-green/40 border border-slate-200"
                                 />
                                 <button
                                     onClick={handleSendReply}

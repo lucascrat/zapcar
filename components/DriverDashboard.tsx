@@ -1,13 +1,14 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { brl } from '../utils/format';
+import { summarizeRides } from '../utils/driverEarnings';
 import { UserProfile, AppSettings, DriverStatus, Message } from '../types';
-import { fetchAppSettings, updateDriverStatus, fetchAdminContact, fetchMessages, subscribeToMessages, markMessagesAsRead, fetchOnlineDrivers, uploadFile, updateUserProfile } from '../services/supabaseClient';
+import { fetchAppSettings, updateDriverStatus, fetchAdminContact, fetchMessages, subscribeToMessages, markMessagesAsRead, fetchOnlineDrivers, fetchDriverHistory, uploadFile, updateUserProfile } from '../services/supabaseClient';
 import { acceptRideSequential, rejectRideSequential } from '../services/sequentialNotifications';
 import { AdMobService } from '../services/adMobService';
 import { AppMap } from './AppMap';
 import { ChatWindow } from './ChatWindow';
-import { DriverHistory } from './DriverHistory';
+import { DriverHistory, DriverHistoryTab } from './DriverHistory';
 import { DriverRewardsScreen } from './DriverRewardsScreen';
 import { soundService } from '../services/soundService';
 import { calculateCategoryPrice } from '../services/pricing';
@@ -101,7 +102,23 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
     const gpsRef = useRef<number | null>(null);
 
     // Day earnings (mock - would come from backend in production)
-    const [dayEarnings, setDayEarnings] = useState(currentUser.financial_balance || 0);
+    const [historyTab, setHistoryTab] = useState<DriverHistoryTab>('rides');
+    const [today, setToday] = useState({ rides: 0, coupons: 0 });
+    // Taxímetro não gera corrida no banco: guarda o total do dia no aparelho.
+    const taximeterKey = `chegoja_taximetro_${currentUser.id}_${new Date().toLocaleDateString('en-CA')}`;
+    const [taximeterToday, setTaximeterToday] = useState(() => Number(localStorage.getItem(taximeterKey) || 0));
+
+    useEffect(() => {
+        const load = async () => {
+            const start = new Date(); start.setHours(0, 0, 0, 0);
+            const end = new Date(); end.setHours(23, 59, 59, 999);
+            const summary = summarizeRides(await fetchDriverHistory(currentUser.id, start, end));
+            setToday({ rides: summary.rides, coupons: summary.coupons });
+        };
+        load();
+        const timer = setInterval(load, 30000);
+        return () => clearInterval(timer);
+    }, [currentUser.id]);
 
     useEffect(() => {
         fetchAppSettings().then(setSettings);
@@ -352,8 +369,9 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
     const handleFinishRide = () => {
         setTaximeterActive(false);
         setTaximeterRunning(false);
-        // Add to day earnings
-        setDayEarnings(prev => prev + fare);
+        const total = taximeterToday + fare;
+        setTaximeterToday(total);
+        localStorage.setItem(taximeterKey, String(total));
         setElapsedTime(0);
         setDistance(0);
         setFare(0);
@@ -430,7 +448,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
             {/* History Overlay */}
             {showHistory && (
                 <DriverHistory
-                    currentUser={currentUser}
+                    currentUser={currentUser} initialTab={historyTab}
                     onClose={() => setShowHistory(false)}
                 />
             )}
@@ -471,9 +489,13 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
                         />
                         <span className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-white ${isOnline ? 'bg-green-500' : 'bg-gray-500'}`}></span>
                     </div>
-                    <div>
-                        <p className="text-slate-500 text-[11px] font-semibold">Ganhos do dia</p>
-                        <p className="text-xl md:text-2xl font-black text-emerald-600">R$ {brl(dayEarnings)}</p>
+                    <div onClick={() => { setHistoryTab('rides'); setShowHistory(true); }}>
+                        <p className="text-slate-500 text-[11px] font-semibold">Corridas hoje</p>
+                        <p className="text-xl md:text-2xl font-black text-emerald-600">R$ {brl(today.rides + taximeterToday)}</p>
+                    </div>
+                    <div className="pl-3 border-l border-slate-200" onClick={() => { setHistoryTab('coupons'); setShowHistory(true); }}>
+                        <p className="text-slate-500 text-[11px] font-semibold">Cupons hoje</p>
+                        <p className="text-xl md:text-2xl font-black text-amber-600">R$ {brl(today.coupons)}</p>
                     </div>
                 </div>
                 <button
@@ -523,7 +545,7 @@ export const DriverDashboard: React.FC<DriverDashboardProps> = ({
                                         setUnreadChatCount(0);
                                     }
                                 },
-                                { icon: 'history', label: 'Histórico', tint: 'bg-orange-50 text-orange-600', action: () => setShowHistory(true) },
+                                { icon: 'history', label: 'Meus ganhos', tint: 'bg-orange-50 text-orange-600', action: () => { setHistoryTab('rides'); setShowHistory(true); } },
                                 { icon: 'account_balance_wallet', label: 'Meus dados e PIX', tint: 'bg-teal-50 text-teal-600', action: () => onOpenProfile() },
                                 { icon: 'workspace_premium', label: 'Meus planos', tint: 'bg-amber-50 text-amber-600', action: () => onOpenPlans() },
                                 { icon: 'calculate', label: 'Simular corrida', tint: 'bg-sky-50 text-sky-600', action: () => onOpenCalculator() },
