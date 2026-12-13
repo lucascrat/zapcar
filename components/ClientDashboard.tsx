@@ -160,19 +160,20 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
             setRecentAddresses(formattedHistory);
         }
 
-        // Update current location
-        if (navigator.geolocation && (!currentAddress || currentAddress === 'Obtendo localização...')) {
-            navigator.geolocation.getCurrentPosition((pos) => {
-                setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-                if (!isManualOrigin.current) {
-                    geocodeReverse(pos.coords.longitude, pos.coords.latitude).then(address => {
-                        if (address) setCurrentAddress(address);
-                    });
-                }
-            }, (err) => {
-                console.warn('Erro ao obter localização:', err);
-                setCurrentAddress(prev => prev === 'Obtendo localização...' ? 'Toque para digitar seu local de partida' : prev);
-            }, { enableHighAccuracy: true, timeout: 10000 });
+        // Partida = localização atual do cliente (GPS). Se ainda não temos
+        // endereço, pede uma leitura agora; se o GPS falhar, usa a última
+        // localização conhecida, que é a mesma usada como ponto de partida.
+        if (!isManualOrigin.current && isOriginPlaceholder(currentAddress)) {
+            if (userLocation) fillOriginFromLocation(userLocation.lat, userLocation.lng, { force: true });
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((pos) => {
+                    setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+                    fillOriginFromLocation(pos.coords.latitude, pos.coords.longitude);
+                }, (err) => {
+                    console.warn('Erro ao obter localização:', err);
+                    if (!userLocation) setCurrentAddress(prev => isOriginPlaceholder(prev) ? '' : prev);
+                }, { enableHighAccuracy: true, timeout: 10000 });
+            }
         }
     };
 
@@ -191,6 +192,34 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     const [destination, setDestination] = useState<{ lat: number, lng: number, address: string } | null>(null);
     const [recentAddresses, setRecentAddresses] = useState<any[]>([]); // Histórico de endereços
     const isManualOrigin = useRef(false);
+    // Último ponto que virou endereço: evita geocodificar de novo a cada
+    // leitura do GPS (o texto "pulava" e gastava a cota da API).
+    const lastGeocodedOrigin = useRef<{ lat: number; lng: number } | null>(null);
+    const isOriginPlaceholder = (text: string) => !text || text === 'Obtendo localização...' || text === 'Atualizando...';
+
+    // Preenche a partida com o endereço da localização do cliente, a menos
+    // que ele tenha digitado/escolhido outra partida (resetManual = botão do GPS).
+    const fillOriginFromLocation = (lat: number, lng: number, opts: { force?: boolean; resetManual?: boolean } = {}) => {
+        if (isManualOrigin.current && !opts.resetManual) return;
+        const last = lastGeocodedOrigin.current;
+        if (!opts.force && last && Math.abs(last.lat - lat) + Math.abs(last.lng - lng) < 0.0003) return; // ~30 m
+        lastGeocodedOrigin.current = { lat, lng };
+        geocodeReverse(lng, lat).then(address => {
+            if (!address) return;
+            if (isManualOrigin.current && !opts.resetManual) return;
+            if (opts.resetManual) isManualOrigin.current = false;
+            setCurrentAddress(address);
+        });
+    };
+
+    // Assim que houver localização (GPS ou a última salva no perfil), a
+    // partida já aparece preenchida - o cliente só troca se quiser.
+    useEffect(() => {
+        if (userLocation && !isManualOrigin.current && isOriginPlaceholder(currentAddress)) {
+            fillOriginFromLocation(userLocation.lat, userLocation.lng, { force: true });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [userLocation, currentAddress]);
     const activeRideRef = useRef(activeRide);
     activeRideRef.current = activeRide;
     const [estimates, setEstimates] = useState<{ car: number, motorcycle: number, distance: number, time: number } | null>(null);
@@ -295,15 +324,11 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
             // aparelho é sempre usada assim que disponível.
             gpsWatchIdRef.current = navigator.geolocation.watchPosition((pos) => {
                 setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-                // Simple reverse geocode for current location if not manual
-                if (!isManualOrigin.current) {
-                    geocodeReverse(pos.coords.longitude, pos.coords.latitude).then(address => {
-                        if (address) setCurrentAddress(address);
-                    });
-                }
+                fillOriginFromLocation(pos.coords.latitude, pos.coords.longitude);
             }, (err) => {
+                // Sem GPS agora: o efeito de partida usa a última localização
+                // conhecida (é ela que vai como ponto de partida).
                 console.warn('Erro ao obter localização:', err);
-                setCurrentAddress(prev => prev === 'Obtendo localização...' ? 'Toque para digitar seu local de partida' : prev);
             }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
         }
         const profileSub = subscribeToProfiles(() => fetchOnlineDrivers().then(setDrivers));
@@ -420,7 +445,10 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     // Function to search addresses (Mapbox + History)
     const handleSearch = async (query: string, field: 'origin' | 'destination') => {
         if (field === 'destination') setDestinationText(query);
-        else setCurrentAddress(query);
+        else {
+            isManualOrigin.current = true; // GPS não sobrescreve o que o cliente digita
+            setCurrentAddress(query);
+        }
 
         if (query.length < 3) {
             setSuggestions([]);
@@ -536,7 +564,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                 vehicle_type: type,
                 origin_lat: userLocation.lat,
                 origin_lng: userLocation.lng,
-                origin_address: currentAddress,
+                origin_address: isOriginPlaceholder(currentAddress) ? 'Localização atual do cliente' : currentAddress,
                 destination_lat: destination.lat,
                 destination_lng: destination.lng,
                 destination_address: destination.address,
@@ -1008,33 +1036,30 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                             <input
                                                 ref={originInputRef}
                                                 type="text"
-                                                value={currentAddress}
+                                                value={isOriginPlaceholder(currentAddress) ? '' : currentAddress}
                                                 onChange={(e) => handleSearch(e.target.value, 'origin')}
                                                 onFocus={() => setActiveField('origin')}
                                                 className="bg-transparent flex-1 text-gray-900 text-sm font-medium outline-none placeholder-gray-500"
-                                                placeholder="Minha localização"
+                                                placeholder={currentAddress || 'Digite o local de partida'}
                                             />
                                             {currentAddress !== 'Obtendo localização...' && (
                                                 <button
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        if (navigator.geolocation) {
-                                                            setCurrentAddress('Atualizando...');
-                                                            navigator.geolocation.getCurrentPosition((pos) => {
-                                                                setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-                                                                {
-                                                                    geocodeReverse(pos.coords.longitude, pos.coords.latitude).then(address => {
-                                                                        if (address) {
-                                                                            setCurrentAddress(address);
-                                                                            isManualOrigin.current = false;
-                                                                        }
-                                                                    });
-                                                                }
-                                                            }, (err) => {
-                                                                console.warn('Erro ao atualizar localização:', err);
-                                                                setCurrentAddress('Toque para digitar seu local de partida');
-                                                            }, { enableHighAccuracy: true, timeout: 10000 });
-                                                        }
+                                                        // Volta a partida para a localização atual (GPS).
+                                                        setCurrentAddress('Atualizando...');
+                                                        const fallback = () => {
+                                                            if (userLocation) fillOriginFromLocation(userLocation.lat, userLocation.lng, { force: true, resetManual: true });
+                                                            else setCurrentAddress('');
+                                                        };
+                                                        if (!navigator.geolocation) { fallback(); return; }
+                                                        navigator.geolocation.getCurrentPosition((pos) => {
+                                                            setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+                                                            fillOriginFromLocation(pos.coords.latitude, pos.coords.longitude, { force: true, resetManual: true });
+                                                        }, (err) => {
+                                                            console.warn('Erro ao atualizar localização:', err);
+                                                            fallback();
+                                                        }, { enableHighAccuracy: true, timeout: 10000 });
                                                     }}
                                                     className="w-6 h-6 rounded-full bg-accent-50 flex items-center justify-center hover:bg-accent-100 transition shrink-0"
                                                     title="Atualizar localização"
