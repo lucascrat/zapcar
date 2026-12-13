@@ -58,7 +58,7 @@ import { AdMobService } from './services/adMobService';
 import { pushService } from './services/pushService';
 import { sendNotification } from './services/notificationSender';
 
-const APP_VERSION = "6.2.4 (Stable)";
+const APP_VERSION = "6.2.5 (Stable)";
 
 export default function App() {
   // DEBUG MOUNT
