@@ -48,7 +48,8 @@ import {
   endSession,
   SESSION_EXPIRED_EVENT
 } from './services/supabaseClient';
-import { acceptRideSequential, rejectRideSequential, checkNotificationTimeouts } from './services/sequentialNotifications';
+import { acceptRideSequential, rejectRideSequential } from './services/sequentialNotifications';
+import { isNativeApp, startDriverBackgroundTracking, stopDriverBackgroundTracking, sendDriverLocationNative } from './services/nativeLocation';
 import { activatePlan, checkSubscriptionStatus } from './services/paymentService';
 import { UserProfile, UserRole, DriverStatus, Message, BroadcastMessage, Ride, AppSettings } from './types';
 import { APP_NAME } from './constants';
@@ -481,23 +482,10 @@ export default function App() {
     };
   }, [currentUser?.id, currentUser?.role]); // Fix: Removed activeRideRef dependency to prevent reconnection gaps
 
-  // Watchdog do Sistema de Notificação Sequencial: se o motorista da vez (current_notified_driver_id)
-  // não responder dentro do timeout (ex: recebeu só a push e não abriu o app), alguém precisa
-  // detectar isso e chamar o próximo motorista da fila. checkNotificationTimeouts existia mas nunca
-  // era chamada em lugar nenhum - a corrida ficava presa esperando indefinidamente. Como qualquer
-  // usuário (cliente aguardando ou motorista navegando) pode ter o app aberto, rodamos aqui para
-  // qualquer papel: é uma query leve e idempotente (só age em corridas realmente expiradas).
-  useEffect(() => {
-    if (!currentUser) return;
-
-    const interval = setInterval(() => {
-      checkNotificationTimeouts().catch(err => {
-        console.error('[Watchdog] Erro ao checar timeouts de notificação:', err);
-      });
-    }, 10000);
-
-    return () => clearInterval(interval);
-  }, [currentUser?.id]);
+  // O rodízio de motoristas (timeout de quem não respondeu, próximo da fila,
+  // recomeçar o ciclo) roda no servidor: função chegoja.dispatch_pending_rides,
+  // agendada no pg_cron a cada 5 s. Antes isso rodava em todo celular aberto
+  // (inclusive de clientes, para corridas dos outros).
 
   const handleAcceptRide = async () => {
     if (!incomingRide || !currentUser) return;
@@ -1125,6 +1113,10 @@ export default function App() {
   useEffect(() => {
     if (!currentUser) return;
 
+    // Motorista no app nativo: o serviço em segundo plano (efeito abaixo)
+    // já envia a posição, inclusive com a tela desligada.
+    if (currentUser.role === UserRole.DRIVER && isNativeApp()) return;
+
     let watchId: number | null = null;
 
     if ('geolocation' in navigator) {
@@ -1156,7 +1148,34 @@ export default function App() {
         navigator.geolocation.clearWatch(watchId);
       }
     };
-  }, [currentUser?.id]);
+  }, [currentUser?.id, currentUser?.role]);
+
+  // 9b. Motorista online = rastreamento nativo em segundo plano, com aviso
+  // fixo "ChegoJá — você está online". Continua enviando a posição com a tela
+  // desligada ou com outro app aberto (sem isso o Android pausava o app e o
+  // motorista "sumia" do mapa e do envio de corridas). Desliga ao ficar
+  // offline, sair da conta ou fechar o app.
+  // "Online" = o botão do motorista (status available). Durante uma corrida o
+  // status vira busy, mas o rastreamento precisa continuar.
+  const hasOwnRide = !!activeRide && activeRide.driver_id === currentUser?.id
+    && !['finished', 'cancelled'].includes(activeRide.status);
+  const shouldTrackDriver = !!currentUser && currentUser.role === UserRole.DRIVER
+    && (currentUser.status === DriverStatus.AVAILABLE || hasOwnRide);
+  useEffect(() => {
+    if (!shouldTrackDriver || !isNativeApp()) {
+      stopDriverBackgroundTracking();
+      return;
+    }
+    const driverId = currentUser!.id;
+    let lastSent = 0;
+    startDriverBackgroundTracking((lat, lng) => {
+      const now = Date.now();
+      if (now - lastSent < 8000) return; // no máximo a cada ~8 s
+      lastSent = now;
+      sendDriverLocationNative(driverId, lat, lng);
+    });
+    return () => { stopDriverBackgroundTracking(); };
+  }, [currentUser?.id, shouldTrackDriver]);
 
   // --- Handlers ---
 

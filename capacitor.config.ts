@@ -9,6 +9,9 @@ const config: CapacitorConfig = {
     appId: 'br.com.client.chegoja',
     appName: 'chegoja',
     webDir: 'dist',
+    // Exigido pelo rastreamento em segundo plano: sem isto, as posições param
+    // de chegar depois de ~5 min com o app fora da tela.
+    android: { useLegacyBridge: true },
     server: liveUrl
         ? { url: liveUrl, cleartext: true, androidScheme: 'https' }
         : { androidScheme: 'https' }
