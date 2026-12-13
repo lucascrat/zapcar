@@ -187,8 +187,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
             if (userLocation) fillOriginFromLocation(userLocation.lat, userLocation.lng, { force: true });
             if (navigator.geolocation) {
                 navigator.geolocation.getCurrentPosition((pos) => {
-                    setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-                    fillOriginFromLocation(pos.coords.latitude, pos.coords.longitude);
+                    applyGpsFix(pos);
                 }, (err) => {
                     console.warn('Erro ao obter localização:', err);
                     if (!userLocation) setCurrentAddress(prev => isOriginPlaceholder(prev) ? '' : prev);
@@ -217,19 +216,44 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     const lastGeocodedOrigin = useRef<{ lat: number; lng: number } | null>(null);
     const isOriginPlaceholder = (text: string) => !text || text === 'Obtendo localização...' || text === 'Atualizando...';
 
+    // Só a resposta da geocodificação mais recente vale: sem isso, o endereço
+    // de uma posição antiga chegava depois e substituía o atual.
+    const geocodeSeq = useRef(0);
+    // Última leitura de GPS aceita (null = ainda só temos a posição salva no perfil).
+    const gpsFix = useRef<{ lat: number; lng: number; accuracy: number; at: number } | null>(null);
+
     // Preenche a partida com o endereço da localização do cliente, a menos
     // que ele tenha digitado/escolhido outra partida (resetManual = botão do GPS).
     const fillOriginFromLocation = (lat: number, lng: number, opts: { force?: boolean; resetManual?: boolean } = {}) => {
-        if (isManualOrigin.current && !opts.resetManual) return;
+        if (opts.resetManual) isManualOrigin.current = false;
+        if (isManualOrigin.current) return;
         const last = lastGeocodedOrigin.current;
-        if (!opts.force && last && Math.abs(last.lat - lat) + Math.abs(last.lng - lng) < 0.0003) return; // ~30 m
+        if (!opts.force && last && Math.abs(last.lat - lat) + Math.abs(last.lng - lng) < 0.0002) return; // ~20 m
         lastGeocodedOrigin.current = { lat, lng };
+        const seq = ++geocodeSeq.current;
         geocodeReverse(lng, lat).then(address => {
-            if (!address) return;
-            if (isManualOrigin.current && !opts.resetManual) return;
-            if (opts.resetManual) isManualOrigin.current = false;
+            if (!address || seq !== geocodeSeq.current || isManualOrigin.current) return;
             setCurrentAddress(address);
         });
+    };
+
+    // Toda leitura do GPS passa por aqui. Se o cliente escolheu a partida, o
+    // GPS não mexe na coordenada (senão o texto mostrava um lugar e o motorista
+    // era enviado para outro). Leitura bem menos precisa que a anterior, logo
+    // em seguida e no mesmo lugar, é ignorada.
+    const applyGpsFix = (pos: GeolocationPosition, opts: { resetManual?: boolean } = {}) => {
+        if (isManualOrigin.current && !opts.resetManual) return;
+        const { latitude: lat, longitude: lng } = pos.coords;
+        const fix = { lat, lng, accuracy: pos.coords.accuracy || 9999, at: Date.now() };
+        const prev = gpsFix.current;
+        if (!opts.resetManual && prev && fix.at - prev.at < 30000 && fix.accuracy > prev.accuracy * 1.5) {
+            const meters = Math.hypot(lat - prev.lat, lng - prev.lng) * 111000;
+            if (meters <= fix.accuracy) return;
+        }
+        gpsFix.current = fix;
+        setUserLocation({ lat, lng });
+        const sharper = !prev || fix.accuracy < prev.accuracy * 0.6;
+        fillOriginFromLocation(lat, lng, { force: sharper || opts.resetManual, resetManual: opts.resetManual });
     };
 
     // Assim que houver localização (GPS ou a última salva no perfil), a
@@ -343,8 +367,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
             // demorar (GPS frio), garantindo que a localização real do
             // aparelho é sempre usada assim que disponível.
             gpsWatchIdRef.current = navigator.geolocation.watchPosition((pos) => {
-                setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-                fillOriginFromLocation(pos.coords.latitude, pos.coords.longitude);
+                applyGpsFix(pos);
             }, (err) => {
                 // Sem GPS agora: o efeito de partida usa a última localização
                 // conhecida (é ela que vai como ponto de partida).
@@ -509,7 +532,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
 
         const updateLocation = (lat: number, lng: number, address: string) => {
             if (activeField === 'origin' || field === 'origin') {
-                isManualOrigin.current = true;
+                isManualOrigin.current = true; geocodeSeq.current++;
                 setUserLocation({ lat, lng });
                 setCurrentAddress(address);
                 // Also update map center/marker if needed via effect
@@ -547,6 +570,12 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
         try {
             if (!userLocation) {
                 notify("GPS desligado ou sem sinal. Ative a localização e aguarde um momento.");
+                return;
+            }
+
+            // Sem leitura do GPS, userLocation é só a posição salva de outro dia.
+            if (!isManualOrigin.current && !gpsFix.current) {
+                notify("Ainda estamos buscando sua localização. Aguarde um instante ou escolha o endereço de partida na lista.");
                 return;
             }
 
@@ -1074,8 +1103,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                                         };
                                                         if (!navigator.geolocation) { fallback(); return; }
                                                         navigator.geolocation.getCurrentPosition((pos) => {
-                                                            setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-                                                            fillOriginFromLocation(pos.coords.latitude, pos.coords.longitude, { force: true, resetManual: true });
+                                                            applyGpsFix(pos, { resetManual: true });
                                                         }, (err) => {
                                                             console.warn('Erro ao atualizar localização:', err);
                                                             fallback();

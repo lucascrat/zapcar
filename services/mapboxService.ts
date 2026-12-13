@@ -153,7 +153,13 @@ export async function geocodeReverse(lng: number, lat: number): Promise<string |
     if (!response.ok) return null;
 
     const data = await response.json();
-    return data.features?.[0]?.place_name || null;
+    const feature = data.features?.[0];
+    const name: string | undefined = feature?.place_name;
+    if (!name) return null;
+    // Número "interpolado" é uma estimativa entre duas casas: melhor mostrar só
+    // a rua do que um número errado.
+    const estimated = ['interpolated', 'street'].includes(feature.properties?.accuracy);
+    return estimated && feature.address ? name.replace(`${feature.text} ${feature.address}`, feature.text) : name;
 }
 
 // Rota entre dois pontos (distância, duração e geometria)
