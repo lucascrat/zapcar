@@ -28,29 +28,44 @@ export interface DirectionsWithStepsResult extends DirectionsResult {
 }
 
 // Busca de endereços (autocomplete)
+// Raio (em graus, ~0,45° ≈ 50 km) da busca "perto de mim". O proximity do
+// Mapbox é só uma preferência: com nomes comuns ("Igreja Batista") ele trazia
+// resultados de outros estados. Buscamos primeiro numa caixa em volta do
+// usuário e só caímos para o Brasil inteiro se nada for encontrado ali.
+const NEARBY_BBOX_DEG = 0.45;
+
 export async function geocodeForward(query: string, proximity?: [number, number]): Promise<GeocodeResult[]> {
     if (!query || query.trim().length < 3) return [];
 
-    const params = new URLSearchParams({
-        access_token: MAPBOX_TOKEN,
-        country: 'br',
-        language: 'pt',
-        limit: '5',
-    });
-    if (proximity) {
-        params.set('proximity', `${proximity[0]},${proximity[1]}`);
+    const search = async (bbox?: string): Promise<GeocodeResult[]> => {
+        const params = new URLSearchParams({
+            access_token: MAPBOX_TOKEN,
+            country: 'br',
+            language: 'pt',
+            limit: '5',
+        });
+        if (proximity) params.set('proximity', `${proximity[0]},${proximity[1]}`);
+        if (bbox) params.set('bbox', bbox);
+
+        const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?${params.toString()}`;
+        const response = await fetch(url);
+        if (!response.ok) return [];
+
+        const data = await response.json();
+        return (data.features || []).map((feature: any) => ({
+            address: feature.place_name as string,
+            lng: feature.center[0] as number,
+            lat: feature.center[1] as number,
+        }));
+    };
+
+    if (proximity && Number.isFinite(proximity[0]) && Number.isFinite(proximity[1])) {
+        const [lng, lat] = proximity;
+        const d = NEARBY_BBOX_DEG;
+        const nearby = await search(`${lng - d},${lat - d},${lng + d},${lat + d}`);
+        if (nearby.length > 0) return nearby;
     }
-
-    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?${params.toString()}`;
-    const response = await fetch(url);
-    if (!response.ok) return [];
-
-    const data = await response.json();
-    return (data.features || []).map((feature: any) => ({
-        address: feature.place_name as string,
-        lng: feature.center[0] as number,
-        lat: feature.center[1] as number,
-    }));
+    return search();
 }
 
 // Geocodificação reversa (coordenadas -> endereço)

@@ -171,6 +171,10 @@ export function createMap(provider: MapProvider, container: HTMLElement, opts: {
         console.warn('[mapAdapter] createMap: centro inválido, usando fallback', opts.center);
         opts = { ...opts, center: SAFE_FALLBACK_CENTER };
     }
+    // GPS parado costuma dar heading NaN/null; o Google ignora, mas no Mapbox
+    // um bearing/pitch/zoom NaN quebra a câmera ("Invalid LngLat (NaN, NaN)").
+    const finite = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+    opts = { ...opts, zoom: finite(opts.zoom, 15), pitch: finite(opts.pitch, 0), bearing: finite(opts.bearing, 0) };
 
     if (provider === 'google') {
         const map = new google.maps.Map(container, {
@@ -210,6 +214,9 @@ export function createMap(provider: MapProvider, container: HTMLElement, opts: {
         zoom: opts.zoom,
         pitch: opts.pitch || 0,
         bearing: opts.bearing || 0,
+        // Os estilos v3 ligam a projeção 'globe' (3D) depois de carregar; mapa de
+        // cidade não precisa dela e a plana é mais leve em celulares simples.
+        projection: 'mercator',
     });
     return { provider, raw: map, container };
 }
@@ -601,13 +608,13 @@ export function easeTo(handle: MapHandle, opts: { lat: number; lng: number; zoom
     }
 
     try {
-        (handle.raw as mapboxgl.Map).easeTo({
-            center: [opts.lng, opts.lat],
-            zoom,
-            pitch,
-            bearing,
-            duration: opts.durationMs ?? 500,
-        });
+        // O Mapbox testa se a chave existe ("zoom" in opts), não o valor:
+        // zoom: undefined vira NaN e quebra o mapa. Só manda o que tem valor.
+        const camera: Parameters<mapboxgl.Map['easeTo']>[0] = { center: [opts.lng, opts.lat], duration: opts.durationMs ?? 500 };
+        if (zoom !== undefined) camera.zoom = zoom;
+        if (pitch !== undefined) camera.pitch = pitch;
+        if (bearing !== undefined) camera.bearing = bearing;
+        (handle.raw as mapboxgl.Map).easeTo(camera);
     } catch (e) {
         console.warn('[mapAdapter] easeTo (Mapbox) falhou', e);
     }
