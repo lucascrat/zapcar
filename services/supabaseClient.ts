@@ -1911,8 +1911,8 @@ export const fetchDashboardMetrics = async () => {
     today.setHours(0, 0, 0, 0);
 
     const promises = [
-      supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'driver'),
-      supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'client'),
+      supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'driver'),
+      supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'client'),
       // Conta apenas corridas FINALIZADAS hoje (exclui canceladas e em andamento)
       supabase.from('rides').select('*', { count: 'exact', head: true }).eq('status', 'finished').gte('created_at', today.toISOString()),
       supabase.from('rides').select('final_price').eq('status', 'finished').gte('created_at', today.toISOString())
