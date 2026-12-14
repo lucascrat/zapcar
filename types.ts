@@ -41,7 +41,8 @@ export interface UserProfile {
   financial_balance?: number; // Saldo do motorista (Ganhos/Cupons)
   pix_key?: string; // Chave PIX do motorista
   whatsapp?: string; // WhatsApp oficial do perfil
-  cpf?: string; // CPF do usuário
+  cpf?: string; // CPF do usuário - titular da chave PIX, validado no Pix Envio
+  full_name?: string; // Nome completo do titular da conta (username é só o apelido de login)
   address_street?: string; // Rua do endereço
   address_number?: string; // Número do endereço
   address_neighborhood?: string; // Bairro
@@ -131,6 +132,11 @@ export interface AppSettings {
 
   // WhatsApp Settings
   official_whatsapp?: string;
+
+  // Saque automático do motorista (Pix Envio Efí)
+  auto_payout_enabled?: boolean;
+  auto_payout_max_amount?: number;   // teto por saque (R$); acima disso vai pra fila do admin
+  auto_payout_daily_limit?: number;  // teto diário por motorista (R$); 0 = sem limite
 }
 
 // Interfaces do Bingo
@@ -281,7 +287,7 @@ export interface Ride {
 }
 
 // Tipo para as abas do Painel Admin
-export type AdminTab = 'overview' | 'clients' | 'details' | 'map' | 'history' | 'settings' | 'chat' | 'bingo' | 'approvals' | 'notifications' | 'plans' | 'banners' | 'coupons' | 'central' | 'wallets' | 'store' | 'drivers' | 'rides' | 'taximeter' | 'bot' | 'rewards' | 'support' | 'performance' | 'categories';
+export type AdminTab = 'overview' | 'clients' | 'details' | 'map' | 'history' | 'settings' | 'chat' | 'bingo' | 'approvals' | 'notifications' | 'plans' | 'banners' | 'coupons' | 'central' | 'wallets' | 'store' | 'drivers' | 'rides' | 'taximeter' | 'bot' | 'rewards' | 'support' | 'performance' | 'categories' | 'city_pricing';
 
 // Categoria de veículo cadastrável pelo admin (chegoja.vehicle_categories) -
 // substitui o antigo par fixo car/motorcycle. Cada faixa de horário (padrão/
@@ -313,6 +319,33 @@ export interface VehicleCategory {
   dawn_price_min_fare?: number | null;
   dawn_price_per_minute?: number | null;
 
+  created_at?: string;
+  updated_at?: string;
+}
+
+// Preços de uma categoria numa cidade (chegoja.city_pricing). Campo vazio =
+// usa o preço padrão da categoria.
+export interface CityPricing {
+  id: string;
+  city_name: string;
+  center_lat: number;
+  center_lng: number;
+  radius_km: number;
+  category_slug: string;
+  base_price?: number | null;
+  price_km?: number | null;
+  price_min_fare?: number | null;
+  price_per_minute?: number | null;
+  start_distance_limit?: number | null;
+  night_base_price?: number | null;
+  night_price_km?: number | null;
+  night_price_min_fare?: number | null;
+  night_price_per_minute?: number | null;
+  dawn_base_price?: number | null;
+  dawn_price_km?: number | null;
+  dawn_price_min_fare?: number | null;
+  dawn_price_per_minute?: number | null;
+  is_active: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -382,6 +415,11 @@ export interface AppPaymentRequest {
   created_at: string;
   updated_at: string;
   user?: UserProfile; // Joined
+  // Saque automático via Pix Envio (ver 20260827_auto_payout.sql)
+  auto?: boolean;
+  efi_e2e_id?: string;
+  payout_error?: string;
+  paid_at?: string;
 }
 
 export interface StoreOrder {

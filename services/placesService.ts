@@ -13,6 +13,8 @@ import {
     geocodeReverse as mapboxGeocodeReverse,
     getDirections as mapboxGetDirections,
     getDirectionsWithSteps as mapboxGetDirectionsWithSteps,
+    sortByDistance,
+    isNearby,
 } from './mapboxService';
 
 export type {
@@ -77,11 +79,20 @@ export async function geocodeForward(query: string, proximity?: [number, number]
             });
         });
 
-        return results.slice(0, 5).map((r) => ({
-            address: r.formatted_address || r.name || '',
+        let mapped: GeocodeResult[] = results.map((r) => ({
+            address: r.name && r.formatted_address && !r.formatted_address.startsWith(r.name)
+                ? `${r.name}, ${r.formatted_address}`
+                : (r.formatted_address || r.name || ''),
             lat: r.geometry?.location?.lat() ?? 0,
             lng: r.geometry?.location?.lng() ?? 0,
         }));
+        // location/radius do Google é só preferência: mantém os da região do
+        // cliente (se houver algum) e mostra os mais próximos primeiro.
+        if (proximity) {
+            const near = mapped.filter((p) => isNearby(p, proximity));
+            mapped = sortByDistance(near.length > 0 ? near : mapped, proximity);
+        }
+        return mapped.slice(0, 5);
     } catch (e) {
         console.warn('[placesService] geocodeForward (Google) falhou, usando Mapbox:', e);
         return mapboxGeocodeForward(query, proximity);

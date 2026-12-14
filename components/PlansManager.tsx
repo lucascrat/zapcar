@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { brl } from '../utils/format';
 import { fetchDriverPlans, updateDriverPlan, supabase } from '../services/supabaseClient';
 import { DriverPlan } from '../types';
 
@@ -103,7 +104,7 @@ export const PlansManager: React.FC<PlansManagerProps> = ({ onClose }) => {
 
                                     <div className="flex items-baseline gap-2 mb-2">
                                         <span className="text-3xl font-bold text-green-500">
-                                            R$ {plan.price.toFixed(2)}
+                                            R$ {brl(plan.price)}
                                         </span>
                                         <span className="text-gray-400">/ {plan.days} {plan.days === 1 ? 'dia' : 'dias'}</span>
                                     </div>

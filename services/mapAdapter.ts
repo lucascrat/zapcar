@@ -41,6 +41,7 @@ const SAFE_FALLBACK_CENTER = { lat: -14.235, lng: -51.9253 };
 // (addSource/addLayer/getLayer) — guardamos a rota aqui.
 const googleMapState = new WeakMap<MapHandle, {
     polyline?: google.maps.Polyline;
+    accuracyCircle?: google.maps.Circle;
 }>();
 
 function getGoogleState(handle: MapHandle) {
@@ -171,6 +172,10 @@ export function createMap(provider: MapProvider, container: HTMLElement, opts: {
         console.warn('[mapAdapter] createMap: centro inválido, usando fallback', opts.center);
         opts = { ...opts, center: SAFE_FALLBACK_CENTER };
     }
+    // GPS parado costuma dar heading NaN/null; o Google ignora, mas no Mapbox
+    // um bearing/pitch/zoom NaN quebra a câmera ("Invalid LngLat (NaN, NaN)").
+    const finite = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+    opts = { ...opts, zoom: finite(opts.zoom, 15), pitch: finite(opts.pitch, 0), bearing: finite(opts.bearing, 0) };
 
     if (provider === 'google') {
         const map = new google.maps.Map(container, {
@@ -210,6 +215,9 @@ export function createMap(provider: MapProvider, container: HTMLElement, opts: {
         zoom: opts.zoom,
         pitch: opts.pitch || 0,
         bearing: opts.bearing || 0,
+        // Os estilos v3 ligam a projeção 'globe' (3D) depois de carregar; mapa de
+        // cidade não precisa dela e a plana é mais leve em celulares simples.
+        projection: 'mercator',
     });
     return { provider, raw: map, container };
 }
@@ -451,6 +459,72 @@ export function clearRoute(handle: MapHandle): void {
 }
 
 // ============================================================================
+// Círculo de margem do GPS ("você está em algum ponto aqui dentro")
+// ============================================================================
+const ACCURACY_SOURCE_ID = 'chegoja-accuracy';
+const ACCURACY_FILL_ID = 'chegoja-accuracy-fill';
+const ACCURACY_LINE_ID = 'chegoja-accuracy-line';
+
+function circlePolygon(lat: number, lng: number, radiusM: number, steps = 64): [number, number][] {
+    const coords: [number, number][] = [];
+    const dLat = radiusM / 111320;
+    const dLng = radiusM / (111320 * Math.cos((lat * Math.PI) / 180));
+    for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * 2 * Math.PI;
+        coords.push([lng + dLng * Math.cos(a), lat + dLat * Math.sin(a)]);
+    }
+    return coords;
+}
+
+// radiusM null/0 remove o círculo.
+export function setAccuracyCircle(handle: MapHandle, center: { lat: number; lng: number } | null, radiusM: number | null, color = '#3b82f6'): void {
+    const show = !!center && !!radiusM && radiusM > 0 && isValidLatLng(center.lat, center.lng);
+    if (handle.provider === 'google') {
+        try {
+            const state = getGoogleState(handle);
+            if (!show) { state.accuracyCircle?.setMap(null); state.accuracyCircle = undefined; return; }
+            if (state.accuracyCircle) {
+                state.accuracyCircle.setCenter(center!);
+                state.accuracyCircle.setRadius(radiusM!);
+            } else {
+                state.accuracyCircle = new google.maps.Circle({
+                    map: handle.raw as google.maps.Map, center: center!, radius: radiusM!,
+                    strokeColor: color, strokeOpacity: 0.5, strokeWeight: 1,
+                    fillColor: color, fillOpacity: 0.12, clickable: false,
+                });
+            }
+        } catch (e) {
+            console.warn('[mapAdapter] setAccuracyCircle (Google) falhou', e);
+        }
+        return;
+    }
+
+    const map = handle.raw as mapboxgl.Map;
+    try {
+        if (!map.isStyleLoaded()) {
+            map.once('load', () => setAccuracyCircle(handle, center, radiusM, color));
+            return;
+        }
+        if (!show) {
+            if (map.getLayer(ACCURACY_LINE_ID)) map.removeLayer(ACCURACY_LINE_ID);
+            if (map.getLayer(ACCURACY_FILL_ID)) map.removeLayer(ACCURACY_FILL_ID);
+            if (map.getSource(ACCURACY_SOURCE_ID)) map.removeSource(ACCURACY_SOURCE_ID);
+            return;
+        }
+        const data: GeoJSON.Feature = { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [circlePolygon(center!.lat, center!.lng, radiusM!)] } };
+        if (map.getSource(ACCURACY_SOURCE_ID)) {
+            (map.getSource(ACCURACY_SOURCE_ID) as mapboxgl.GeoJSONSource).setData(data);
+        } else {
+            map.addSource(ACCURACY_SOURCE_ID, { type: 'geojson', data });
+            map.addLayer({ id: ACCURACY_FILL_ID, type: 'fill', source: ACCURACY_SOURCE_ID, paint: { 'fill-color': color, 'fill-opacity': 0.12 } });
+            map.addLayer({ id: ACCURACY_LINE_ID, type: 'line', source: ACCURACY_SOURCE_ID, paint: { 'line-color': color, 'line-opacity': 0.5, 'line-width': 1 } });
+        }
+    } catch (e) {
+        console.warn('[mapAdapter] setAccuracyCircle (Mapbox) falhou', e);
+    }
+}
+
+// ============================================================================
 // Heatmap
 // ============================================================================
 const HEATMAP_SOURCE_ID = 'chegoja-heatmap';
@@ -601,13 +675,13 @@ export function easeTo(handle: MapHandle, opts: { lat: number; lng: number; zoom
     }
 
     try {
-        (handle.raw as mapboxgl.Map).easeTo({
-            center: [opts.lng, opts.lat],
-            zoom,
-            pitch,
-            bearing,
-            duration: opts.durationMs ?? 500,
-        });
+        // O Mapbox testa se a chave existe ("zoom" in opts), não o valor:
+        // zoom: undefined vira NaN e quebra o mapa. Só manda o que tem valor.
+        const camera: Parameters<mapboxgl.Map['easeTo']>[0] = { center: [opts.lng, opts.lat], duration: opts.durationMs ?? 500 };
+        if (zoom !== undefined) camera.zoom = zoom;
+        if (pitch !== undefined) camera.pitch = pitch;
+        if (bearing !== undefined) camera.bearing = bearing;
+        (handle.raw as mapboxgl.Map).easeTo(camera);
     } catch (e) {
         console.warn('[mapAdapter] easeTo (Mapbox) falhou', e);
     }

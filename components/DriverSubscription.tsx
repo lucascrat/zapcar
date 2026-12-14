@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { brl } from '../utils/format';
 import { fetchDriverPlans } from '../services/supabaseClient';
 import { createPixPayment, getPaymentStatus, activatePlan, createSubscriptionCardPayment, checkPaymentByReference } from '../services/paymentService';
 import { UserProfile, PayerFormData, PixPaymentResponse, DriverPlan, CardFormData } from '../types';
@@ -293,7 +294,7 @@ export const DriverSubscription: React.FC<DriverSubscriptionProps> = ({ currentU
     };
 
     return (
-        <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col items-center justify-center p-0 md:p-4">
+        <div className="fixed inset-0 z-[100] bg-slate-50 flex flex-col items-center justify-center p-0 md:p-4">
             <div className="w-full max-w-4xl bg-white md:rounded-2xl overflow-hidden flex flex-col h-full md:max-h-[90vh]">
                 {/* AdMob Banner Removed */}
                 {/* HEADER */}
@@ -301,7 +302,7 @@ export const DriverSubscription: React.FC<DriverSubscriptionProps> = ({ currentU
                     {/* Botão Voltar (Esquerda) */}
                     <button
                         onClick={handleBack}
-                        className={`mr-3 p-2 rounded-full hover:bg-white/20 transition ${isBlocked && step === 'plans' ? 'invisible' : ''}`}
+                        className={`mr-3 p-2 rounded-full hover:bg-slate-100 transition ${isBlocked && step === 'plans' ? 'invisible' : ''}`}
                     >
                         <span className="material-icons">arrow_back</span>
                     </button>
@@ -322,7 +323,7 @@ export const DriverSubscription: React.FC<DriverSubscriptionProps> = ({ currentU
 
                     {/* Botão Fechar (Direita) - Apenas se não bloqueado */}
                     {!isBlocked && (
-                        <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-full transition ml-2">
+                        <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full transition ml-2">
                             <span className="material-icons">close</span>
                         </button>
                     )}
@@ -353,11 +354,11 @@ export const DriverSubscription: React.FC<DriverSubscriptionProps> = ({ currentU
                                         <div className="p-6 flex-1 text-center">
                                             <h3 className="font-bold text-gray-800 text-lg mb-2">{plan.title}</h3>
                                             <div className="text-3xl font-bold text-accent-600 mb-2">
-                                                R$ {plan.price.toFixed(2).replace('.', ',')}
+                                                R$ {brl(plan.price)}
                                             </div>
                                             <p className="text-gray-500 text-sm mb-4">{plan.description}</p>
-                                            <div className="text-xs text-gray-400 font-mono">
-                                                R$ {(plan.price / plan.days).toFixed(2)} / dia
+                                            <div className="text-xs text-slate-500 font-mono">
+                                                R$ {brl((plan.price / plan.days))} / dia
                                             </div>
                                         </div>
                                         <div className="p-4 bg-gray-50 border-t border-gray-100">
@@ -512,14 +513,14 @@ export const DriverSubscription: React.FC<DriverSubscriptionProps> = ({ currentU
                                 <div className="grid grid-cols-2 gap-3">
                                     <button
                                         onClick={() => setPaymentMethod('pix')}
-                                        className={`p-4 rounded-xl border-2 flex flex-col items-center gap-2 transition-all ${paymentMethod === 'pix' ? 'border-accent-600 bg-accent-50 text-accent-600' : 'border-gray-200 opacity-60 text-gray-400'}`}
+                                        className={`p-4 rounded-xl border-2 flex flex-col items-center gap-2 transition-all ${paymentMethod === 'pix' ? 'border-accent-600 bg-accent-50 text-accent-600' : 'border-gray-200 opacity-60 text-slate-500'}`}
                                     >
                                         <span className="material-icons">pix</span>
                                         <span className="text-xs font-bold">PIX Agora</span>
                                     </button>
                                     <button
                                         onClick={() => setPaymentMethod('card')}
-                                        className={`p-4 rounded-xl border-2 flex flex-col items-center gap-2 transition-all ${paymentMethod === 'card' ? 'border-accent-600 bg-accent-50 text-accent-600' : 'border-gray-200 opacity-60 text-gray-400'}`}
+                                        className={`p-4 rounded-xl border-2 flex flex-col items-center gap-2 transition-all ${paymentMethod === 'card' ? 'border-accent-600 bg-accent-50 text-accent-600' : 'border-gray-200 opacity-60 text-slate-500'}`}
                                     >
                                         <span className="material-icons">credit_card</span>
                                         <span className="text-xs font-bold">Cartão</span>
@@ -671,7 +672,7 @@ export const DriverSubscription: React.FC<DriverSubscriptionProps> = ({ currentU
                                     </div>
 
                                     <div className="mb-8">
-                                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-2">Copia e Cola</p>
+                                        <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-2">Copia e Cola</p>
                                         <div className="flex gap-2 bg-gray-100 p-2 rounded-xl border border-gray-200">
                                             <input
                                                 readOnly
@@ -702,7 +703,7 @@ export const DriverSubscription: React.FC<DriverSubscriptionProps> = ({ currentU
                                     {loading ? 'Verificando...' : 'JÁ PAGUEI! LIBERAR MEU ACESSO'}
                                 </button>
 
-                                <button onClick={() => setStep('payer_data')} className="w-full py-3 text-gray-400 text-xs hover:text-gray-600 font-bold">
+                                <button onClick={() => setStep('payer_data')} className="w-full py-3 text-slate-500 text-xs hover:text-gray-600 font-bold">
                                     CANCELAR / VOLTAR
                                 </button>
                             </div>

@@ -2,7 +2,8 @@
  * AdminDriversView - View de motoristas para desktop
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { cleanCityName, cityKey } from '../../../utils/geo';
 import { UserProfile, DriverStatus } from '../../../types';
 import { checkSubscriptionStatus } from '../../../services/paymentService';
 import { useBreakpoint } from '../../hooks/useMediaQuery';
@@ -14,8 +15,12 @@ import {
     updateUserProfile,
     updateDriverVehicle,
     addSubscriptionDays,
-    updateDriverPassword
+    updateDriverPassword,
+    adminAdjustDriverBalance
 } from '../../../services/supabaseClient';
+import { PixKeyInput } from '../../../components/PixKeyInput';
+import { formatPixKeyForDisplay, getPixKeyTypeLabel } from '../../../utils/pixKey';
+import { validateCPF, formatCPF } from '../../../utils/validateCPF';
 import { getMapProviderPromise } from '../../../services/googleMapsLoader';
 import {
     createMap, addNavigationControl, addMarker, removeMarker, fitBounds, panTo, setZoom, onMapReady,
@@ -76,12 +81,33 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
     // Edit States
     const [isEditing, setIsEditing] = useState(false);
     const [isAddingDays, setIsAddingDays] = useState(false);
+    const [isAddingBalance, setIsAddingBalance] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [editData, setEditData] = useState<Partial<UserProfile>>({});
     const [addDaysValue, setAddDaysValue] = useState(30);
+    const [addBalanceValue, setAddBalanceValue] = useState(50);
+    const [balanceReason, setBalanceReason] = useState('');
     const [newPass, setNewPass] = useState('');
+    const [pixKeyValid, setPixKeyValid] = useState(true);
+
+    // Cidade do motorista: a que ele escolheu para trabalhar ou, sem ela, a do endereço.
+    const driverCity = (d: UserProfile) => cleanCityName(d.work_city || d.address_city);
+    const [cityFilter, setCityFilter] = useState('');
+    const cityOptions = useMemo(() => {
+        const map = new Map<string, { name: string; count: number }>();
+        for (const d of drivers) {
+            const name = driverCity(d);
+            const k = name ? cityKey(name) : '';
+            const cur = map.get(k) || { name: name || 'Sem cidade', count: 0 };
+            cur.count++;
+            map.set(k, cur);
+        }
+        return [...map.entries()].sort((a, b) => b[1].count - a[1].count);
+    }, [drivers]);
 
     const filteredDrivers = drivers.filter(driver => {
+        if (cityFilter && cityKey(driverCity(driver)) !== (cityFilter === '__none' ? '' : cityFilter)) return false;
+
         // Filter by search
         if (searchTerm) {
             const query = searchTerm.toLowerCase();
@@ -139,6 +165,7 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
         if (!selectedDriver) return;
         setEditData({
             username: selectedDriver.username,
+            full_name: selectedDriver.full_name,
             email: selectedDriver.email,
             phone: selectedDriver.phone,
             whatsapp: selectedDriver.whatsapp,
@@ -160,6 +187,7 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
             // Update Profile
             await updateUserProfile(selectedDriver.id, {
                 username: editData.username,
+                full_name: editData.full_name,
                 email: editData.email,
                 phone: editData.phone,
                 whatsapp: editData.whatsapp,
@@ -212,6 +240,41 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
             }
         } catch (error) {
             console.error("Error adding days:", error);
+            toast.error('Erro ao processar solicitação.');
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handleStartAddBalance = () => {
+        setAddBalanceValue(50);
+        setBalanceReason('');
+        setIsAddingBalance(true);
+    };
+
+    const handleConfirmAddBalance = async () => {
+        if (!selectedDriver) return;
+        if (!addBalanceValue || Number.isNaN(addBalanceValue)) {
+            toast.error('Informe um valor.');
+            return;
+        }
+        setIsSaving(true);
+        try {
+            const result = await adminAdjustDriverBalance(selectedDriver.id, addBalanceValue, balanceReason);
+            if (result.ok) {
+                const verb = addBalanceValue >= 0 ? 'adicionado' : 'debitado';
+                toast.success(`R$ ${Math.abs(addBalanceValue).toFixed(2)} ${verb} na carteira.`);
+                setIsAddingBalance(false);
+                if (onRefresh) onRefresh();
+                const newBalance = typeof result.newBalance === 'number'
+                    ? result.newBalance
+                    : (selectedDriver.financial_balance || 0) + addBalanceValue;
+                onSelectDriver({ ...selectedDriver, financial_balance: newBalance });
+            } else {
+                toast.error('Erro ao ajustar saldo: ' + (result.errorMsg || 'tente novamente.'));
+            }
+        } catch (error) {
+            console.error('Error adjusting balance:', error);
             toast.error('Erro ao processar solicitação.');
         } finally {
             setIsSaving(false);
@@ -380,6 +443,18 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                         <h3 className="admin-card-title">
                             Motoristas ({filteredDrivers.length})
                         </h3>
+                        <select
+                            className="admin-form-input"
+                            style={{ maxWidth: 220, marginLeft: 'auto', marginRight: 12 }}
+                            value={cityFilter}
+                            onChange={(e) => setCityFilter(e.target.value)}
+                            title="Filtrar por cidade"
+                        >
+                            <option value="">Todas as cidades</option>
+                            {cityOptions.map(([k, c]) => (
+                                <option key={k || '__none'} value={k || '__none'}>{c.name} ({c.count})</option>
+                            ))}
+                        </select>
                         <div className="admin-tabs" style={{ marginBottom: 0, maxWidth: '360px' }}>
                             <button
                                 type="button"
@@ -447,7 +522,7 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                                                 )}
                                                 <div className="admin-driver-info">
                                                     <p className="admin-driver-name">{driver.username}</p>
-                                                    <p className="admin-driver-vehicle">{driver.phone || 'Sem telefone'}</p>
+                                                    <p className="admin-driver-vehicle">{driver.phone || 'Sem telefone'}{driverCity(driver) ? ` · ${driverCity(driver)}` : ''}</p>
                                                 </div>
                                             </div>
                                             <div className="admin-mobile-card-badges">
@@ -531,7 +606,7 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                                                         )}
                                                         <div className="admin-driver-info">
                                                             <p className="admin-driver-name">{driver.username}</p>
-                                                            <p className="admin-driver-vehicle">{driver.phone || 'Sem telefone'}</p>
+                                                            <p className="admin-driver-vehicle">{driver.phone || 'Sem telefone'}{driverCity(driver) ? ` · ${driverCity(driver)}` : ''}</p>
                                                         </div>
                                                     </div>
                                                 </td>
@@ -618,10 +693,30 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                         </div>
                     </div>
 
+                    {/* Sem CPF válido o banco recusa o Pix Envio ("chave não
+                        pertence ao titular") depois de já ter debitado o saldo -
+                        avisa antes de o motorista tentar sacar. */}
+                    {!validateCPF(selectedDriver.cpf || '') && (
+                        <div className="mx-5 mt-4 rounded-xl border border-yellow-500/30 bg-yellow-500/10 p-3 flex gap-2">
+                            <span className="material-icons text-yellow-500" style={{ fontSize: 18 }}>warning</span>
+                            <p className="text-xs text-yellow-200 leading-snug">
+                                <strong>Não consegue sacar:</strong> falta o CPF do titular da chave PIX
+                                {!selectedDriver.full_name && ' e o nome completo'}. O banco confere esses
+                                dados antes de liberar a transferência.
+                            </p>
+                        </div>
+                    )}
+
                     <div className="admin-detail-stats">
                         <div className="admin-detail-stat">
                             <p className="admin-detail-stat-value">{(selectedDriver as any).monthly_rides || 0}</p>
                             <p className="admin-detail-stat-label">Corridas/Mês</p>
+                        </div>
+                        <div className="admin-detail-stat">
+                            <p className="admin-detail-stat-value">
+                                R$ {(selectedDriver.financial_balance || 0).toFixed(2)}
+                            </p>
+                            <p className="admin-detail-stat-label">Saldo Carteira</p>
                         </div>
                         <div className="admin-detail-stat">
                             <p className="admin-detail-stat-value">{selectedDriver.wallet_coins || 0}</p>
@@ -687,12 +782,35 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                                         <span className="admin-detail-row-value">{selectedDriver.email || '-'}</span>
                                     </div>
                                     <div className="admin-detail-row">
+                                        <span className="admin-detail-row-label">Nome completo</span>
+                                        <span className="admin-detail-row-value">
+                                            {selectedDriver.full_name || (
+                                                <span className="text-yellow-500">não informado</span>
+                                            )}
+                                        </span>
+                                    </div>
+                                    <div className="admin-detail-row">
                                         <span className="admin-detail-row-label">CPF</span>
-                                        <span className="admin-detail-row-value">{selectedDriver.cpf || '-'}</span>
+                                        <span className="admin-detail-row-value">
+                                            {selectedDriver.cpf
+                                                ? (validateCPF(selectedDriver.cpf)
+                                                    ? selectedDriver.cpf
+                                                    : <span className="text-red-400">{selectedDriver.cpf} (inválido)</span>)
+                                                : <span className="text-yellow-500">não informado</span>}
+                                        </span>
                                     </div>
                                     <div className="admin-detail-row">
                                         <span className="admin-detail-row-label">PIX</span>
-                                        <span className="admin-detail-row-value">{selectedDriver.pix_key || '-'}</span>
+                                        <span className="admin-detail-row-value">
+                                            {selectedDriver.pix_key ? (
+                                                <>
+                                                    {formatPixKeyForDisplay(selectedDriver.pix_key)}
+                                                    <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full bg-teal-500/15 text-teal-400 font-bold uppercase">
+                                                        {getPixKeyTypeLabel(selectedDriver.pix_key)}
+                                                    </span>
+                                                </>
+                                            ) : '-'}
+                                        </span>
                                     </div>
                                     <div className="admin-detail-row">
                                         <span className="admin-detail-row-label">Cadastro</span>
@@ -833,6 +951,13 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                             <span className="material-icons mr-2">add_circle</span>
                             Adicionar Dias
                         </Button>
+                        <Button
+                            variant="secondary"
+                            onClick={handleStartAddBalance}
+                        >
+                            <span className="material-icons mr-2">account_balance_wallet</span>
+                            Adicionar Saldo
+                        </Button>
                         {onOpenChat && (
                             <Button
                                 variant="secondary"
@@ -867,13 +992,22 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <Input
                             label="Nome de Usuário"
+                            hint="Usado no login - mudar aqui muda como ele entra no app"
                             value={editData.username || ''}
                             onChange={e => setEditData({ ...editData, username: e.target.value })}
                         />
                         <Input
-                            label="CPF"
+                            label="Nome completo (titular da conta)"
+                            hint="Como está no banco - conferido no saque"
+                            value={editData.full_name || ''}
+                            onChange={e => setEditData({ ...editData, full_name: e.target.value })}
+                        />
+                        <Input
+                            label="CPF (titular da chave PIX)"
+                            hint={editData.cpf && !validateCPF(editData.cpf) ? '⚠️ CPF inválido' : 'O banco confere se a chave PIX é deste CPF'}
                             value={editData.cpf || ''}
-                            onChange={e => setEditData({ ...editData, cpf: e.target.value })}
+                            onChange={e => setEditData({ ...editData, cpf: formatCPF(e.target.value) })}
+                            maxLength={14}
                         />
                         <Input
                             label="Telefone"
@@ -886,10 +1020,12 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                             onChange={e => setEditData({ ...editData, whatsapp: e.target.value })}
                         />
                         <div className="md:col-span-2">
-                            <Input
+                            <PixKeyInput
                                 label="PIX (Chave)"
-                                value={editData.pix_key || ''}
-                                onChange={e => setEditData({ ...editData, pix_key: e.target.value })}
+                                variant="admin"
+                                value={selectedDriver?.pix_key}
+                                onChange={key => setEditData(prev => ({ ...prev, pix_key: key }))}
+                                onValidChange={setPixKeyValid}
                             />
                         </div>
 
@@ -948,6 +1084,7 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                             variant="primary"
                             onClick={handleSaveEdit}
                             loading={isSaving}
+                            disabled={!pixKeyValid}
                         >
                             Salvar Alterações
                         </Button>
@@ -995,6 +1132,74 @@ export const AdminDriversView: React.FC<AdminDriversViewProps> = ({
                             Cancelar
                         </Button>
                         <Button variant="primary" onClick={handleConfirmAddDays} loading={isSaving}>
+                            Confirmar
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
+
+            {/* Add Balance Modal */}
+            <Modal
+                isOpen={isAddingBalance}
+                onClose={() => setIsAddingBalance(false)}
+                title="Adicionar Saldo na Carteira"
+                subtitle={selectedDriver?.username}
+                size="sm"
+            >
+                <div className="space-y-6 py-4">
+                    <div className="flex items-center justify-between rounded-xl bg-white/5 border border-white/10 px-4 py-3">
+                        <span className="text-sm text-gray-400">Saldo atual</span>
+                        <span className="font-bold text-white">
+                            R$ {(selectedDriver?.financial_balance || 0).toFixed(2)}
+                        </span>
+                    </div>
+
+                    <p className="text-sm text-gray-500">
+                        Valor em reais a creditar na carteira do motorista. Use um valor
+                        negativo para debitar (corrigir um lançamento errado).
+                    </p>
+
+                    <div className="grid grid-cols-4 gap-2">
+                        {[10, 25, 50, 100].map(v => (
+                            <button
+                                key={v}
+                                className={`p-3 rounded-xl border transition-all font-bold ${addBalanceValue === v
+                                    ? 'bg-green-500 border-green-500 text-white shadow-lg shadow-green-500/20'
+                                    : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}
+                                onClick={() => setAddBalanceValue(v)}
+                            >
+                                +{v}
+                            </button>
+                        ))}
+                    </div>
+
+                    <Input
+                        label="Ou digite o valor (R$)"
+                        type="number"
+                        step="0.01"
+                        placeholder="Ex: 35.00"
+                        value={addBalanceValue}
+                        onChange={e => setAddBalanceValue(parseFloat(e.target.value) || 0)}
+                    />
+
+                    <Input
+                        label="Motivo (opcional)"
+                        placeholder="Ex: bônus de campanha, ajuste manual..."
+                        value={balanceReason}
+                        onChange={e => setBalanceReason(e.target.value)}
+                    />
+
+                    {selectedDriver && addBalanceValue < 0 && (
+                        <p className="text-xs font-bold text-yellow-400">
+                            Novo saldo: R$ {((selectedDriver.financial_balance || 0) + addBalanceValue).toFixed(2)}
+                        </p>
+                    )}
+
+                    <div className="flex justify-end gap-3 pt-4">
+                        <Button variant="secondary" onClick={() => setIsAddingBalance(false)} disabled={isSaving}>
+                            Cancelar
+                        </Button>
+                        <Button variant="primary" onClick={handleConfirmAddBalance} loading={isSaving}>
                             Confirmar
                         </Button>
                     </div>

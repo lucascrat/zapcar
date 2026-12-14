@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { brl, coinsLabel } from '../utils/format';
 import { UserProfile, UserRole, WalletTransaction, AppSettings, StoreProduct, StoreOrder, PayerFormData, PixPaymentResponse, CardFormData } from '../types';
-import { fetchWalletTransactions, fetchAppSettings, addCoinsToUser, fetchStoreProducts, purchaseStoreProduct, fetchStoreOrders, fetchUserProfile, updateUserProfile, createPaymentRequest } from '../services/supabaseClient';
+import { fetchWalletTransactions, fetchAppSettings, earnVideoCoin, fetchStoreProducts, purchaseStoreProduct, fetchMyStoreOrders, fetchUserProfile, updateUserProfile, createPaymentRequest } from '../services/supabaseClient';
 import { createProductPixPayment, createProductCardPayment, getPaymentStatus, checkPaymentByReference } from '../services/paymentService';
 import { AdMobService } from '../services/adMobService';
 import { BingoUserView } from './BingoUserView';
@@ -17,7 +18,9 @@ interface RewardsHubProps {
 type RewardsTab = 'earn' | 'store' | 'wallet' | 'bingo';
 
 export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, onUpdateUser, initialTab = 'earn' }) => {
-    const [activeTab, setActiveTab] = useState<RewardsTab>(initialTab);
+    // Simplificado: para o cliente esta tela agora é só a carteira (saldo, saque e
+    // histórico). As abas Ganhar (vídeo premiado) e Loja saíram; o Bingo tem tela própria.
+    const [activeTab, setActiveTab] = useState<RewardsTab>('wallet');
     const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
     const [orders, setOrders] = useState<StoreOrder[]>([]);
     const [products, setProducts] = useState<StoreProduct[]>([]);
@@ -111,13 +114,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
             refreshUser();
         }
         if (activeTab === 'store') loadStoreData();
-        if (window.Capacitor?.isNativePlatform()) {
-            if (['earn','store','wallet'].includes(activeTab)) {
-                AdMobService.showBanner().catch(() => {});
-            } else {
-                AdMobService.hideBanner().catch(() => {});
-            }
-        }
+
     }, [activeTab]);
 
     const refreshUser = async () => {
@@ -137,10 +134,10 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
         setLoading(true);
         const [txs, ords] = await Promise.all([
             fetchWalletTransactions(currentUser.id),
-            fetchStoreOrders()
+            fetchMyStoreOrders()
         ]);
         setTransactions(txs);
-        setOrders(ords.filter(o => o.user_id === currentUser.id));
+        setOrders(ords);
         setLoading(false);
     };
 
@@ -171,7 +168,8 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
         try {
             const success = await AdMobService.showRewardVideo();
             if (success) {
-                const result = await addCoinsToUser(currentUser.id, 1, 'Vídeo Premiado');
+                // Intervalo e limite diário são conferidos no banco.
+                const result = await earnVideoCoin();
                 if (result.success) {
                     if (window.Android?.showToast) window.Android.showToast("Parabéns! Você ganhou 1 moeda.");
                     const refreshed = await fetchUserProfile(currentUser.id);
@@ -179,14 +177,20 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                         if (onUpdateUser) onUpdateUser(refreshed);
                         try { localStorage.setItem('chegoja_user', JSON.stringify(refreshed)); } catch {}
                     } else if (onUpdateUser) {
-                        onUpdateUser({ ...currentUser, wallet_coins: (currentUser.wallet_coins || 0) + 1 } as UserProfile);
+                        onUpdateUser({ ...currentUser, wallet_coins: result.coins ?? (currentUser.wallet_coins || 0) + 1 } as UserProfile);
                     }
                     if (activeTab === 'wallet') loadWalletData();
                     try {
                         localStorage.setItem(`reward_last_ts:${currentUser.id}`, String(Date.now()));
                     } catch {}
                 } else {
-                    alert("Recebemos seu término de vídeo, mas houve erro ao creditar as moedas: " + (result.message || "Tente novamente em alguns segundos."));
+                    if (result.waitSeconds) {
+                        try {
+                            localStorage.setItem(`reward_last_ts:${currentUser.id}`,
+                                String(Date.now() - (10 * 60 - result.waitSeconds) * 1000));
+                        } catch {}
+                    }
+                    alert(result.message || "Houve erro ao creditar a moeda. Tente novamente em alguns segundos.");
                 }
             } else {
                 alert("Não conseguimos exibir o anúncio premiado agora. Tente novamente mais tarde.");
@@ -218,7 +222,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
             return;
         }
 
-        const confirmMsg = `Deseja resgatar "${product.name}" por ${product.price_coins} moedas ? `;
+        const confirmMsg = `Deseja resgatar "${product.name}" por ${coinsLabel(product.price_coins)}?`;
         if (!window.confirm(confirmMsg)) return;
 
         setBuying(product.id);
@@ -504,12 +508,12 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
         const coinsNeeded = Math.ceil(amountBrl / coinValue);
 
         if (coinsNeeded < 100) {
-            alert(`O valor mínimo para saque é de 100 moedas (R$ ${(100 * coinValue).toFixed(2)})`);
+            alert(`O valor mínimo para saque é de 100 moedas (R$ ${brl(100 * coinValue)})`);
             return;
         }
 
         if (userCoins < coinsNeeded) {
-            alert(`Saldo insuficiente. Você precisa de ${coinsNeeded} moedas para sacar R$ ${amountBrl.toFixed(2)}.`);
+            alert(`Saldo insuficiente. Você precisa de ${coinsNeeded} moedas para sacar R$ ${brl(amountBrl)}.`);
             return;
         }
 
@@ -543,61 +547,12 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
 
     return (
         <div className="flex-1 flex flex-col h-full bg-[#0b141a] text-white animate-fade-in relative">
-            {/* Unified Top Header */}
-            <div className="bg-[#1f2c34] p-4 flex items-center justify-between shadow-xl shrink-0 pt-safe border-b border-white/5">
-                <div className="flex items-center gap-3">
-                    <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition text-gray-400">
-                        <span className="material-icons">close</span>
-                    </button>
-                    <div>
-                        <h1 className="text-xl font-black tracking-tight uppercase italic text-yellow-500">Prêmios ChegoJá</h1>
-                        <p className="text-[9px] text-gray-500 font-bold uppercase tracking-[0.2em]">Onde sua fidelidade vale ouro</p>
-                    </div>
-                </div>
-
-                {/* Balance Badge */}
-                <div className="bg-gradient-to-r from-yellow-500 to-orange-600 px-4 py-2 rounded-2xl flex flex-col items-end shadow-lg shadow-orange-950/20 active:scale-95 transition-transform" onClick={() => setActiveTab('wallet')}>
-                    <div className="flex items-center gap-1.5">
-                        <span className="material-icons text-white text-xs">stars</span>
-                        <span className="text-white font-black text-sm">{userCoins}</span>
-                    </div>
-                    <span className="text-[8px] font-black text-white/70 uppercase tracking-tighter">Minhas Moedas</span>
-                    <span className="mt-1 text-[8px] font-black text-white/90 uppercase tracking-tighter bg-black/20 px-2 py-0.5 rounded-full border border-white/10">
-                        R$ {((userCoins * (settings?.coin_value_brl || 0))).toFixed(2)}
-                    </span>
-                </div>
-            </div>
-
-            {/* Custom Navigation Tab Bar */}
-            <div className="flex bg-[#1f2c34] p-1 gap-1 border-b border-white/5 shadow-md">
-                <button
-                    onClick={() => setActiveTab('earn')}
-                    className={`flex-1 flex flex-col items-center py-3 rounded-xl transition-all ${activeTab === 'earn' ? 'bg-yellow-400/10 text-yellow-400 font-black' : 'text-gray-500 border-transparent'}`}
-                >
-                    <span className="material-icons text-xl mb-0.5">{activeTab === 'earn' ? 'play_circle' : 'play_circle_outline'}</span>
-                    <span className="text-[10px] uppercase font-black tracking-wider">Ganhar</span>
+            {/* Cabeçalho: só a carteira */}
+            <div className="bg-[#1f2c34] p-4 flex items-center gap-3 shadow-xl shrink-0 pt-safe border-b border-white/5">
+                <button onClick={onClose} aria-label="Voltar" className="p-2 hover:bg-white/10 rounded-full transition text-gray-300">
+                    <span className="material-icons">arrow_back</span>
                 </button>
-                <button
-                    onClick={() => setActiveTab('store')}
-                    className={`flex-1 flex flex-col items-center py-3 rounded-xl transition-all ${activeTab === 'store' ? 'bg-orange-500/10 text-orange-500 font-black' : 'text-gray-500 border-transparent'}`}
-                >
-                    <span className="material-icons text-xl mb-0.5">{activeTab === 'store' ? 'shopping_bag' : 'shopping_outline'}</span>
-                    <span className="text-[10px] uppercase font-black tracking-wider">Loja</span>
-                </button>
-                <button
-                    onClick={() => setActiveTab('bingo')}
-                    className={`flex-1 flex flex-col items-center py-3 rounded-xl transition-all ${activeTab === 'bingo' ? 'bg-purple-500/10 text-purple-500 font-black' : 'text-gray-500 border-transparent'}`}
-                >
-                    <span className="material-icons text-xl mb-0.5">casino</span>
-                    <span className="text-[10px] uppercase font-black tracking-wider">Bingo</span>
-                </button>
-                <button
-                    onClick={() => setActiveTab('wallet')}
-                    className={`flex-1 flex flex-col items-center py-3 rounded-xl transition-all ${activeTab === 'wallet' ? 'bg-green-500/10 text-green-500 font-black' : 'text-gray-500 border-transparent'}`}
-                >
-                    <span className="material-icons text-xl mb-0.5">{activeTab === 'wallet' ? 'account_balance_wallet' : 'account_balance_wallet'}</span>
-                    <span className="text-[10px] uppercase font-black tracking-wider">Carteira</span>
-                </button>
+                <h1 className="text-xl font-black tracking-tight text-white">Minha Carteira</h1>
             </div>
 
             {/* Scrollable Content */}
@@ -635,8 +590,8 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                         <div className="grid grid-cols-2 gap-4">
                             <div className="bg-[#1f2c34] p-4 rounded-2xl border border-white/5">
                                 <span className="material-icons text-accent-400 text-lg mb-2">trending_up</span>
-                                <h4 className="text-[10px] font-black uppercase text-gray-500 mb-1">Status de Ganho</h4>
-                                <p className="text-sm font-bold text-white">Ilimitado</p>
+                                <h4 className="text-[10px] font-black uppercase text-gray-500 mb-1">Limite</h4>
+                                <p className="text-sm font-bold text-white">20 vídeos por dia</p>
                             </div>
                             <div className="bg-[#1f2c34] p-4 rounded-2xl border border-white/5">
                                 <span className="material-icons text-green-400 text-lg mb-2">verified</span>
@@ -736,10 +691,10 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                             <div className="relative z-10">
                                 <h4 className="text-[10px] font-black uppercase text-white/60 mb-1">Total acumulado</h4>
                                 <h2 className="text-4xl font-black text-white italic tracking-tighter">
-                                    {userCoins} <span className="text-xl opacity-60">MOEDAS</span>
+                                    {userCoins} <span className="text-xl opacity-60">{userCoins === 1 ? 'MOEDA' : 'MOEDAS'}</span>
                                 </h2>
                                 <p className="mt-2 text-[10px] font-bold text-white/50 bg-black/10 inline-block px-2 py-1 rounded">
-                                    VALOR ESTIMADO: R$ {((userCoins) * (settings?.coin_value_brl || 0)).toFixed(2)}
+                                    VALOR ESTIMADO: R$ {brl(((userCoins) * (settings?.coin_value_brl || 0)))}
                                 </p>
                                 <div className="mt-4">
                                     <button
@@ -769,7 +724,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                                                     <div>
                                                         <p className="text-xs font-bold text-white">{order.product?.name}</p>
                                                         <p className="text-[10px] text-gray-500">
-                                                            {order.payment_method === 'coins' ? `${order.amount_coins} moedas` : `R$ ${order.amount_money?.toFixed(2)}`}
+                                                            {order.payment_method === 'coins' ? coinsLabel(order.amount_coins) : `R$ ${brl(order.amount_money)}`}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -818,7 +773,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                                                 )}
                                                 {tx.amount_money !== 0 && (
                                                     <p className={`text-sm font-black ${tx.amount_money > 0 ? 'text-green-500' : 'text-red-500'}`}>
-                                                        {tx.amount_money > 0 ? '+' : ''}R$ {Math.abs(tx.amount_money).toFixed(2)}
+                                                        {tx.amount_money > 0 ? '+' : ''}R$ {brl(Math.abs(tx.amount_money))}
                                                     </p>
                                                 )}
                                             </div>
@@ -840,6 +795,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                         <BingoUserView
                             currentUser={currentUser}
                             onClose={() => setActiveTab('earn')}
+                            embedded
                         />
                     </div>
                 )}
@@ -848,8 +804,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
             <div className="p-4 bg-[#1f2c34] border-t border-white/5 flex items-center gap-3">
                 <span className="material-icons text-gray-500 text-lg">verified_user</span>
                 <p className="text-[9px] text-gray-500 font-medium leading-tight">
-                    Sistema de fidelidade verificado. Os prêmios são entregues via contato direto no WhatsApp após o resgate.
-                    Assista vídeos completos para garantir suas moedas.
+                    Saques via PIX são conferidos pela central antes do pagamento. Dúvidas? Fale com o Suporte no menu.
                 </p>
             </div>
 
@@ -867,7 +822,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                             <div className="bg-white/5 p-4 rounded-xl text-center">
                                 <p className="text-xs text-gray-400 uppercase font-bold mb-1">Disponível para Saque</p>
                                 <p className="text-2xl font-black text-white">
-                                    R$ {((userCoins) * (settings?.coin_value_brl || 0)).toFixed(2)}
+                                    R$ {brl(((userCoins) * (settings?.coin_value_brl || 0)))}
                                 </p>
                                 <p className="text-[10px] text-green-400 font-bold mt-1">Mínimo: 100 Moedas</p>
                             </div>
@@ -955,7 +910,7 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                                 <h2 className="font-bold text-lg">
                                     {paymentMethod === 'card' ? 'Pagamento Cartão' : 'Pagamento PIX'}
                                 </h2>
-                                <p className="text-xs opacity-80">{selectedProduct.name} - R$ {selectedProduct.price_brl.toFixed(2)}</p>
+                                <p className="text-xs opacity-80">{selectedProduct.name} - R$ {brl(selectedProduct.price_brl)}</p>
                             </div>
                         </div>
 
@@ -1268,9 +1223,9 @@ export const RewardsHub: React.FC<RewardsHubProps> = ({ currentUser, onClose, on
                                             onChange={e => setCardData({ ...cardData, installments: parseInt(e.target.value) })}
                                             className="w-full p-3 border border-gray-300 rounded-xl outline-none focus:ring-2 ring-purple-500 text-black bg-white"
                                         >
-                                            <option value={1}>1x de R$ {selectedProduct?.price_brl.toFixed(2)} (sem juros)</option>
+                                            <option value={1}>1x de R$ {brl(selectedProduct?.price_brl)} (sem juros)</option>
                                             {[2, 3, 4, 5, 6].map(n => (
-                                                <option key={n} value={n}>{n}x de R$ {((selectedProduct?.price_brl || 0) / n).toFixed(2)}</option>
+                                                <option key={n} value={n}>{n}x de R$ {brl(((selectedProduct?.price_brl || 0) / n))}</option>
                                             ))}
                                         </select>
                                     </div>

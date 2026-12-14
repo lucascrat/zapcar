@@ -1,21 +1,24 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Regras do R8 (otimização + ofuscação do build release).
+# O Capacitor e os plugins já trazem as regras deles (consumer rules).
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Ponte window.Android (MainActivity.WebAppInterface): o JavaScript chama os
+# métodos pelo nome, então nome e anotação não podem mudar.
+-keepattributes JavascriptInterface
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class br.com.client.chegoja.MainActivity$WebAppInterface { *; }
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Plugins Capacitor são carregados pelo nome escrito em capacitor.plugins.json.
+-keep class com.getcapacitor.** { *; }
+-keep class com.capacitorjs.plugins.** { *; }
+-keep class com.getcapacitor.community.** { *; }
+-keep class com.equimaps.capacitor_background_geolocation.** { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Anotações e genéricos usados pelos plugins e pelo Firebase.
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+
+# Mantém a linha do erro nos relatórios de falha do Play Console
+# (com o mapping.txt), sem expor o nome do arquivo original.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

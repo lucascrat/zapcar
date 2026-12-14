@@ -1,8 +1,12 @@
 
 import React, { useState, useEffect } from 'react';
+import { brl } from '../utils/format';
 import { UserProfile, AppPaymentRequest } from '../types';
 import { updateUserProfile, fetchUserProfile, createPaymentRequest, fetchMyPaymentRequests, uploadFile } from '../services/supabaseClient';
 import { useVehicleCategories } from '../src/contexts/VehicleCategoriesContext';
+import { PixKeyInput } from './PixKeyInput';
+import { formatPixKeyForDisplay, getPixKeyTypeLabel, repairStoredPixKey } from '../utils/pixKey';
+import { validateCPF } from '../utils/validateCPF';
 
 interface DriverProfileEditorProps {
     currentUser: UserProfile;
@@ -26,9 +30,12 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
     const [vehicleColor, setVehicleColor] = useState(currentUser.vehicle_color || '');
     const [vehicleType, setVehicleType] = useState<string>(currentUser.vehicle_type || 'car');
 
-    // PIX Fields
+    // PIX Fields - pixKey guarda a chave já NORMALIZADA pela PixKeyInput
+    // (celular em +55..., CPF só dígitos), que é o formato que a Efí exige.
     const [pixKey, setPixKey] = useState(currentUser.pix_key || '');
+    const [pixKeyValid, setPixKeyValid] = useState(false);
     const [cpf, setCpf] = useState(currentUser.cpf || '');
+    const [fullName, setFullName] = useState(currentUser.full_name || '');
     const [email, setEmail] = useState(currentUser.email || '');
 
     // Address (optional for PIX)
@@ -42,6 +49,8 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
     const [withdrawAmount, setWithdrawAmount] = useState('');
     const [processingWithdraw, setProcessingWithdraw] = useState(false);
     const [pendingRequests, setPendingRequests] = useState<AppPaymentRequest[]>([]);
+    const [rejectedRequests, setRejectedRequests] = useState<AppPaymentRequest[]>([]);
+    const [paidRequests, setPaidRequests] = useState<AppPaymentRequest[]>([]);
 
     useEffect(() => {
         const init = async () => {
@@ -56,6 +65,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                 setVehicleType(fresh.vehicle_type || 'car');
                 setPixKey(fresh.pix_key || '');
                 setCpf(fresh.cpf || '');
+                setFullName(fresh.full_name || '');
                 setEmail(fresh.email || '');
                 setAddressStreet(fresh.address_street || '');
                 setAddressNumber(fresh.address_number || '');
@@ -97,10 +107,32 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
         }
     };
 
+    // O banco só libera a transferência se a chave PIX pertencer ao CPF
+    // informado, então os três dados precisam estar completos antes do saque -
+    // sem isso o valor sai do saldo e volta minutos depois, sem o motorista
+    // entender o motivo.
+    const isCpfValid = validateCPF(cpf);
+    const isFullNameValid = fullName.trim().split(/\s+/).filter(p => p.length >= 2).length >= 2;
+    const podeSacar = isCpfValid && isFullNameValid && !!currentUser.pix_key;
+
     const loadPendingRequests = async () => {
         const requests = await fetchMyPaymentRequests(currentUser.id);
         // Filter pending requests - using any to avoid PaymentRequest type conflict with DOM PaymentRequest
         setPendingRequests(requests.filter((r: any) => r.status === 'pending'));
+        // Saque recusado pelo banco (chave inexistente, conta bloqueada...) some
+        // da lista de pendentes e o saldo volta - sem isso o motorista só vê o
+        // dinheiro reaparecer e não entende o que houve nem o que corrigir.
+        setRejectedRequests(
+            requests.filter((r: any) => r.status === 'rejected' && r.payout_error)
+                .slice(0, 3)
+        );
+        // Pagos nas últimas 48h - confirmação visual no app, além do push.
+        const cutoff = Date.now() - 48 * 3600 * 1000;
+        setPaidRequests(
+            requests.filter((r: any) => r.status === 'paid'
+                && new Date(r.paid_at || r.updated_at).getTime() > cutoff)
+                .slice(0, 3)
+        );
     };
 
     const handleSaveProfile = async () => {
@@ -127,8 +159,18 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
     };
 
     const handleSavePix = async () => {
-        if (!pixKey.trim()) {
-            alert('Por favor, insira uma chave PIX válida.');
+        // pixKey só tem conteúdo quando a PixKeyInput conseguiu normalizar - uma
+        // chave malformada nunca chega ao banco (era o que quebrava o Pix Envio).
+        if (!pixKeyValid || !pixKey.trim()) {
+            alert('Confira a chave PIX: ela ainda está incompleta ou inválida.');
+            return;
+        }
+        if (!isFullNameValid) {
+            alert('Informe o nome completo do titular da conta (nome e sobrenome).');
+            return;
+        }
+        if (!isCpfValid) {
+            alert('Informe um CPF válido - precisa ser o do titular da chave PIX.');
             return;
         }
 
@@ -136,6 +178,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
         const success = await updateUserProfile(currentUser.id, {
             pix_key: pixKey,
             cpf,
+            full_name: fullName.trim(),
             email,
             address_street: addressStreet,
             address_number: addressNumber,
@@ -169,6 +212,18 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
             return;
         }
 
+        // Sem CPF/nome do titular o banco recusa a transferência ("chave não
+        // pertence ao titular") depois de já ter descontado o saldo. Melhor
+        // barrar aqui e mandar completar o cadastro.
+        if (!podeSacar) {
+            alert('Complete seus dados de recebimento antes de sacar:\n\n' +
+                (!isFullNameValid ? '• Nome completo do titular da conta\n' : '') +
+                (!isCpfValid ? '• CPF do titular da chave PIX\n' : '') +
+                '\nO banco confere se a chave PIX é mesmo sua antes de liberar o dinheiro.');
+            setActiveTab('pix');
+            return;
+        }
+
         const balance = currentUser.financial_balance || 0;
         if (amount > balance) {
             alert(`Saldo insuficiente. Seu saldo atual é R$ ${balance.toFixed(2)}`);
@@ -180,7 +235,12 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
             return;
         }
 
-        if (!window.confirm(`Confirma saque de R$ ${amount.toFixed(2)} para a chave PIX:\n${currentUser.pix_key}?`)) {
+        // Motorista cadastrado antes da validação de chave pode ter um celular
+        // salvo sem o +55 - conserta na hora do saque em vez de deixar a Efí
+        // recusar depois de já ter debitado o saldo.
+        const payoutKey = repairStoredPixKey(currentUser.pix_key);
+
+        if (!window.confirm(`Confirma saque de R$ ${amount.toFixed(2)} para a chave PIX:\n${getPixKeyTypeLabel(payoutKey)} ${formatPixKeyForDisplay(payoutKey)}?`)) {
             return;
         }
 
@@ -190,7 +250,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
             'driver_payout',
             amount,
             0,
-            currentUser.pix_key
+            payoutKey
         );
 
         if (result.success) {
@@ -236,18 +296,18 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
     };
 
     return (
-        <div className="fixed inset-0 z-[200] bg-black/95 flex flex-col animate-fade-in">
+        <div className="fixed inset-0 z-[200] bg-slate-50 flex flex-col animate-fade-in">
             {/* Header */}
-            <div className="bg-whatsapp-panel p-4 flex items-center gap-4 border-b border-white/10 shrink-0">
+            <div className="bg-white p-4 flex items-center gap-4 border-b border-slate-200 shrink-0">
                 <button
                     onClick={onClose}
-                    className="text-gray-400 hover:text-white transition"
+                    className="text-slate-500 hover:text-slate-900 transition"
                 >
                     <span className="material-icons">close</span>
                 </button>
                 <div className="flex-1">
-                    <h1 className="text-white font-bold text-lg">Meus Dados</h1>
-                    <p className="text-gray-400 text-xs">Configure seu perfil e recebimentos</p>
+                    <h1 className="text-slate-900 font-bold text-lg">Meus Dados</h1>
+                    <p className="text-slate-500 text-xs">Configure seu perfil e recebimentos</p>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -264,7 +324,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                     {activeTab === 'pix' && (
                         <button
                             onClick={handleSavePix}
-                            disabled={saving}
+                            disabled={saving || !pixKeyValid || !isCpfValid || !isFullNameValid}
                             className="bg-teal-500 text-white px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition disabled:opacity-50"
                         >
                             {saving ? '...' : 'Salvar'}
@@ -273,7 +333,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                     {activeTab === 'withdraw' && (
                         <button
                             onClick={handleWithdraw}
-                            disabled={processingWithdraw || !currentUser.pix_key || !withdrawAmount || parseFloat(withdrawAmount) <= 0}
+                            disabled={processingWithdraw || !podeSacar || !withdrawAmount || parseFloat(withdrawAmount) <= 0}
                             className="bg-green-600 text-white px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider active:scale-95 transition disabled:opacity-50"
                         >
                             {processingWithdraw ? '...' : 'Sacar'}
@@ -283,7 +343,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
             </div>
 
             {/* Tabs */}
-            <div className="flex bg-whatsapp-panel/80 border-b border-white/5 shrink-0">
+            <div className="flex bg-white/80 border-b border-slate-200 shrink-0">
                 {[
                     { id: 'profile', label: 'Perfil', icon: 'person' },
                     { id: 'pix', label: 'PIX / Recebimento', icon: 'pix' },
@@ -294,7 +354,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                         onClick={() => setActiveTab(tab.id as any)}
                         className={`flex-1 py-3 flex items-center justify-center gap-2 text-sm font-bold transition-all border-b-2 ${activeTab === tab.id
                             ? 'text-whatsapp-green border-whatsapp-green bg-whatsapp-green/5'
-                            : 'text-gray-400 border-transparent hover:text-white'
+                            : 'text-slate-500 border-transparent hover:text-slate-900'
                             }`}
                     >
                         <span className="material-icons text-sm">{tab.icon}</span>
@@ -308,7 +368,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                 {activeTab === 'profile' && (
                     <div className="max-w-lg mx-auto space-y-6">
                         {/* Avatar Section */}
-                        <div className="bg-whatsapp-panel/40 p-6 rounded-2xl border border-white/5 text-center">
+                        <div className="bg-white/40 p-6 rounded-2xl border border-slate-200 text-center">
                             <div className="relative inline-block mx-auto mb-4">
                                 <img
                                     src={currentUser.avatar_url || 'https://via.placeholder.com/100'}
@@ -317,7 +377,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                 />
                                 {uploadingImage && (
                                     <div className="absolute inset-0 flex items-center justify-center">
-                                        <span className="material-icons animate-spin text-white">sync</span>
+                                        <span className="material-icons animate-spin text-slate-900">sync</span>
                                     </div>
                                 )}
                                 <label
@@ -335,13 +395,13 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                     disabled={uploadingImage}
                                 />
                             </div>
-                            <h2 className="text-white font-bold text-xl">{currentUser.username}</h2>
-                            <p className="text-gray-400 text-sm">Motorista desde {new Date(currentUser.created_at || '').toLocaleDateString('pt-BR')}</p>
+                            <h2 className="text-slate-900 font-bold text-xl">{currentUser.username}</h2>
+                            <p className="text-slate-500 text-sm">Motorista desde {new Date(currentUser.created_at || '').toLocaleDateString('pt-BR')}</p>
                         </div>
 
                         {/* Contact Info */}
-                        <div className="bg-whatsapp-panel/40 p-5 rounded-2xl border border-white/5 space-y-4">
-                            <h3 className="text-white font-bold flex items-center gap-2">
+                        <div className="bg-white/40 p-5 rounded-2xl border border-slate-200 space-y-4">
+                            <h3 className="text-slate-900 font-bold flex items-center gap-2">
                                 <span className="material-icons text-accent-400 text-sm">contact_phone</span>
                                 Contato
                             </h3>
@@ -353,7 +413,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                     value={phone}
                                     onChange={(e) => setPhone(formatPhone(e.target.value))}
                                     placeholder="(00) 00000-0000"
-                                    className="w-full bg-black/30 text-white px-4 py-3 rounded-xl border border-white/10 focus:border-whatsapp-green outline-none transition"
+                                    className="w-full bg-slate-50 text-slate-900 px-4 py-3 rounded-xl border border-slate-200 focus:border-whatsapp-green outline-none transition"
                                 />
                             </div>
 
@@ -364,14 +424,14 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                     value={whatsapp}
                                     onChange={(e) => setWhatsapp(formatPhone(e.target.value))}
                                     placeholder="(00) 00000-0000"
-                                    className="w-full bg-black/30 text-white px-4 py-3 rounded-xl border border-white/10 focus:border-whatsapp-green outline-none transition"
+                                    className="w-full bg-slate-50 text-slate-900 px-4 py-3 rounded-xl border border-slate-200 focus:border-whatsapp-green outline-none transition"
                                 />
                             </div>
                         </div>
 
                         {/* Vehicle Info */}
-                        <div className="bg-whatsapp-panel/40 p-5 rounded-2xl border border-white/5 space-y-4">
-                            <h3 className="text-white font-bold flex items-center gap-2">
+                        <div className="bg-white/40 p-5 rounded-2xl border border-slate-200 space-y-4">
+                            <h3 className="text-slate-900 font-bold flex items-center gap-2">
                                 <span className="material-icons text-orange-400 text-sm">directions_car</span>
                                 Veículo
                             </h3>
@@ -386,7 +446,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                             onClick={() => setVehicleType(category.slug)}
                                             className={`flex-1 min-w-[100px] py-3 rounded-xl flex items-center justify-center gap-2 font-bold transition ${vehicleType === category.slug
                                                 ? 'bg-accent-500 text-white'
-                                                : 'bg-black/30 text-gray-400 border border-white/10'
+                                                : 'bg-slate-50 text-slate-500 border border-slate-200'
                                                 }`}
                                         >
                                             {category.icon_url ? (
@@ -408,7 +468,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                         value={vehicleModel}
                                         onChange={(e) => setVehicleModel(e.target.value)}
                                         placeholder="Ex: Honda Civic 2020"
-                                        className="w-full bg-black/30 text-white px-4 py-3 rounded-xl border border-white/10 focus:border-whatsapp-green outline-none transition"
+                                        className="w-full bg-slate-50 text-slate-900 px-4 py-3 rounded-xl border border-slate-200 focus:border-whatsapp-green outline-none transition"
                                     />
                                 </div>
                                 <div>
@@ -419,7 +479,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                         onChange={(e) => setVehiclePlate(e.target.value.toUpperCase())}
                                         placeholder="ABC1D23"
                                         maxLength={7}
-                                        className="w-full bg-black/30 text-white px-4 py-3 rounded-xl border border-white/10 focus:border-whatsapp-green outline-none transition font-mono uppercase"
+                                        className="w-full bg-slate-50 text-slate-900 px-4 py-3 rounded-xl border border-slate-200 focus:border-whatsapp-green outline-none transition font-mono uppercase"
                                     />
                                 </div>
                                 <div>
@@ -429,7 +489,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                         value={vehicleColor}
                                         onChange={(e) => setVehicleColor(e.target.value)}
                                         placeholder="Ex: Prata"
-                                        className="w-full bg-black/30 text-white px-4 py-3 rounded-xl border border-white/10 focus:border-whatsapp-green outline-none transition"
+                                        className="w-full bg-slate-50 text-slate-900 px-4 py-3 rounded-xl border border-slate-200 focus:border-whatsapp-green outline-none transition"
                                     />
                                 </div>
                             </div>
@@ -440,33 +500,84 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                 {activeTab === 'pix' && (
                     <div className="max-w-lg mx-auto space-y-6">
                         {/* Summary Info */}
-                        <div className="bg-whatsapp-panel/40 p-5 rounded-2xl border border-white/5 space-y-3">
-                            <div className="flex items-center gap-3 text-white">
+                        <div className="bg-white/40 p-5 rounded-2xl border border-slate-200 space-y-3">
+                            <div className="flex items-center gap-3 text-slate-900">
                                 <div className="w-10 h-10 bg-teal-500/10 rounded-full flex items-center justify-center">
                                     <span className="material-icons text-teal-500">pix</span>
                                 </div>
                                 <div>
                                     <p className="font-bold">Chave PIX</p>
-                                    <p className="text-xs text-gray-400">Para recebimento de bônus e corridas online</p>
+                                    <p className="text-xs text-slate-500">Para recebimento de bônus e corridas online</p>
                                 </div>
                             </div>
                         </div>
 
                         {/* PIX Settings */}
-                        <div className="bg-whatsapp-panel/40 p-5 rounded-2xl border border-white/5 space-y-4">
+                        <div className="bg-white/40 p-5 rounded-2xl border border-slate-200 space-y-4">
+                            {/* Nome e CPF do TITULAR da chave. O banco confere
+                                se a chave PIX pertence a esse CPF antes de
+                                liberar a transferência - chave certa com CPF de
+                                outra pessoa faz o saque ser recusado. */}
                             <div>
-                                <label className="text-[10px] text-gray-500 uppercase font-bold mb-1 block">Chave PIX para Recebimentos</label>
+                                <label className="text-[10px] text-gray-500 uppercase font-bold mb-1 block">
+                                    Nome completo do titular da conta
+                                </label>
                                 <input
                                     type="text"
-                                    value={pixKey}
-                                    onChange={(e) => setPixKey(e.target.value)}
-                                    placeholder="CPF, E-mail, Telefone ou Chave Aleatória"
-                                    className="w-full bg-black/30 text-white px-4 py-3 rounded-xl border border-white/10 focus:border-teal-500 outline-none transition"
+                                    value={fullName}
+                                    onChange={(e) => setFullName(e.target.value)}
+                                    placeholder="Como está no seu banco"
+                                    className="w-full bg-slate-50 text-slate-900 px-4 py-3 rounded-xl border border-slate-200 focus:border-teal-500 outline-none transition"
                                 />
+                                {fullName.trim() && !isFullNameValid && (
+                                    <p className="text-[11px] text-red-400 mt-1">Informe nome e sobrenome.</p>
+                                )}
                             </div>
 
-                            <div className="pt-2 border-t border-white/5">
-                                <h4 className="text-white font-bold text-sm mb-3">Endereço de Cobrança</h4>
+                            <div>
+                                <label className="text-[10px] text-gray-500 uppercase font-bold mb-1 block">
+                                    CPF do titular
+                                </label>
+                                <input
+                                    type="tel"
+                                    inputMode="numeric"
+                                    value={cpf}
+                                    onChange={(e) => setCpf(formatCPF(e.target.value))}
+                                    placeholder="000.000.000-00"
+                                    maxLength={14}
+                                    className="w-full bg-slate-50 text-slate-900 px-4 py-3 rounded-xl border outline-none transition"
+                                    style={{ borderColor: cpf.trim() ? (isCpfValid ? 'rgba(37,211,102,0.6)' : 'rgba(248,113,113,0.6)') : 'rgba(255,255,255,0.1)' }}
+                                />
+                                {cpf.trim() && !isCpfValid ? (
+                                    <p className="text-[11px] text-red-400 mt-1">
+                                        CPF inválido - confira os dígitos.
+                                    </p>
+                                ) : (
+                                    <p className="text-[10px] text-gray-500 mt-1">
+                                        Precisa ser o CPF do dono da chave PIX abaixo.
+                                    </p>
+                                )}
+                            </div>
+
+                            <PixKeyInput
+                                label="Chave PIX para Recebimentos"
+                                value={currentUser.pix_key}
+                                onChange={setPixKey}
+                                onValidChange={setPixKeyValid}
+                            />
+
+                            {!podeSacar && (
+                                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-3 flex gap-2">
+                                    <span className="material-icons text-yellow-500 text-sm">info</span>
+                                    <p className="text-[11px] text-yellow-200 leading-snug">
+                                        Preencha nome completo, CPF e chave PIX para conseguir sacar.
+                                        O banco confere os três antes de liberar a transferência.
+                                    </p>
+                                </div>
+                            )}
+
+                            <div className="pt-2 border-t border-slate-200">
+                                <h4 className="text-slate-900 font-bold text-sm mb-3">Endereço de Cobrança</h4>
                                 <div className="grid grid-cols-2 gap-3">
                                     <div className="col-span-2">
                                         <label className="text-[10px] text-gray-500 uppercase font-bold mb-1 block">Rua / Logradouro</label>
@@ -475,7 +586,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                             value={addressStreet}
                                             onChange={(e) => setAddressStreet(e.target.value)}
                                             placeholder="Nome da rua"
-                                            className="w-full bg-black/30 text-white px-4 py-3 rounded-xl border border-white/10 focus:border-whatsapp-green outline-none transition"
+                                            className="w-full bg-slate-50 text-slate-900 px-4 py-3 rounded-xl border border-slate-200 focus:border-whatsapp-green outline-none transition"
                                         />
                                     </div>
                                     <div>
@@ -485,7 +596,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                             value={addressNumber}
                                             onChange={(e) => setAddressNumber(e.target.value)}
                                             placeholder="123"
-                                            className="w-full bg-black/30 text-white px-4 py-3 rounded-xl border border-white/10 focus:border-whatsapp-green outline-none transition"
+                                            className="w-full bg-slate-50 text-slate-900 px-4 py-3 rounded-xl border border-slate-200 focus:border-whatsapp-green outline-none transition"
                                         />
                                     </div>
                                     <div>
@@ -495,7 +606,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                             value={addressNeighborhood}
                                             onChange={(e) => setAddressNeighborhood(e.target.value)}
                                             placeholder="Nome do bairro"
-                                            className="w-full bg-black/30 text-white px-4 py-3 rounded-xl border border-white/10 focus:border-whatsapp-green outline-none transition"
+                                            className="w-full bg-slate-50 text-slate-900 px-4 py-3 rounded-xl border border-slate-200 focus:border-whatsapp-green outline-none transition"
                                         />
                                     </div>
                                     <div className="col-span-2">
@@ -505,7 +616,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                             value={addressCity}
                                             onChange={(e) => setAddressCity(e.target.value)}
                                             placeholder="Nome da cidade"
-                                            className="w-full bg-black/30 text-white px-4 py-3 rounded-xl border border-white/10 focus:border-whatsapp-green outline-none transition"
+                                            className="w-full bg-slate-50 text-slate-900 px-4 py-3 rounded-xl border border-slate-200 focus:border-whatsapp-green outline-none transition"
                                         />
                                     </div>
                                     <div>
@@ -516,7 +627,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                             onChange={(e) => setAddressZip(e.target.value)}
                                             placeholder="00000-000"
                                             maxLength={9}
-                                            className="w-full bg-black/30 text-white px-4 py-3 rounded-xl border border-white/10 focus:border-whatsapp-green outline-none transition"
+                                            className="w-full bg-slate-50 text-slate-900 px-4 py-3 rounded-xl border border-slate-200 focus:border-whatsapp-green outline-none transition"
                                         />
                                     </div>
                                 </div>
@@ -529,19 +640,52 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                     <div className="max-w-lg mx-auto space-y-6">
                         {/* Balance Card */}
                         <div className="bg-gradient-to-br from-green-500/20 to-emerald-500/10 p-6 rounded-2xl border border-green-500/30 text-center">
-                            <p className="text-gray-400 text-sm uppercase font-bold mb-1">Saldo Disponível</p>
-                            <p className="text-4xl font-black text-green-500">R$ {(currentUser.financial_balance || 0).toFixed(2)}</p>
+                            <p className="text-slate-500 text-sm uppercase font-bold mb-1">Saldo Disponível</p>
+                            <p className="text-4xl font-black text-green-500">R$ {brl((currentUser.financial_balance || 0))}</p>
                             {currentUser.pix_key ? (
-                                <p className="text-xs text-gray-400 mt-2 flex items-center justify-center gap-1">
+                                <p className="text-xs text-slate-500 mt-2 flex items-center justify-center gap-1">
                                     <span className="material-icons text-xs text-teal-400">pix</span>
-                                    PIX: {currentUser.pix_key}
+                                    {getPixKeyTypeLabel(currentUser.pix_key)}: {formatPixKeyForDisplay(currentUser.pix_key)}
                                 </p>
                             ) : (
                                 <p className="text-xs text-red-400 mt-2">
                                     ⚠️ Configure sua chave PIX na aba "PIX / Recebimento"
                                 </p>
                             )}
+                            {currentUser.pix_key && !podeSacar && (
+                                <button
+                                    onClick={() => setActiveTab('pix')}
+                                    className="text-xs text-yellow-400 mt-2 underline"
+                                >
+                                    ⚠️ Falta {!isFullNameValid ? 'seu nome completo' : ''}
+                                    {!isFullNameValid && !isCpfValid ? ' e ' : ''}
+                                    {!isCpfValid ? 'seu CPF' : ''} — toque para completar
+                                </button>
+                            )}
                         </div>
+
+                        {/* Saques pagos recentemente */}
+                        {paidRequests.length > 0 && (
+                            <div className="bg-green-500/10 border border-green-500/30 p-4 rounded-2xl">
+                                <h4 className="text-green-400 font-bold text-sm mb-2 flex items-center gap-2">
+                                    <span className="material-icons text-sm">check_circle</span>
+                                    Saque pago
+                                </h4>
+                                {paidRequests.map(req => (
+                                    <div key={req.id} className="flex justify-between items-center bg-slate-50 p-3 rounded-xl mt-2">
+                                        <div>
+                                            <p className="text-slate-900 font-bold">R$ {brl(req.amount_money)}</p>
+                                            <p className="text-[10px] text-slate-500">
+                                                {new Date((req as any).paid_at || req.updated_at).toLocaleString('pt-BR')}
+                                            </p>
+                                        </div>
+                                        <span className="text-[10px] bg-green-500/20 text-green-400 px-2 py-1 rounded-full font-bold">
+                                            Pago via PIX
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
 
                         {/* Pending Requests */}
                         {pendingRequests.length > 0 && (
@@ -551,10 +695,10 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                     Saques Pendentes
                                 </h4>
                                 {pendingRequests.map(req => (
-                                    <div key={req.id} className="flex justify-between items-center bg-black/20 p-3 rounded-xl mt-2">
+                                    <div key={req.id} className="flex justify-between items-center bg-slate-50 p-3 rounded-xl mt-2">
                                         <div>
-                                            <p className="text-white font-bold">R$ {req.amount_money.toFixed(2)}</p>
-                                            <p className="text-[10px] text-gray-400">{new Date(req.created_at).toLocaleString('pt-BR')}</p>
+                                            <p className="text-slate-900 font-bold">R$ {brl(req.amount_money)}</p>
+                                            <p className="text-[10px] text-slate-500">{new Date(req.created_at).toLocaleString('pt-BR')}</p>
                                         </div>
                                         <span className="text-[10px] bg-yellow-500/20 text-yellow-500 px-2 py-1 rounded-full font-bold">Aguardando</span>
                                     </div>
@@ -562,9 +706,35 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                             </div>
                         )}
 
+                        {/* Saques recusados pelo banco - com o motivo, pra o
+                            motorista saber o que corrigir (quase sempre chave
+                            PIX não cadastrada no banco dele). */}
+                        {rejectedRequests.length > 0 && (
+                            <div className="bg-red-500/10 border border-red-500/30 p-4 rounded-2xl">
+                                <h4 className="text-red-400 font-bold text-sm mb-2 flex items-center gap-2">
+                                    <span className="material-icons text-sm">error_outline</span>
+                                    Saque não concluído
+                                </h4>
+                                {rejectedRequests.map(req => (
+                                    <div key={req.id} className="bg-slate-50 p-3 rounded-xl mt-2">
+                                        <div className="flex justify-between items-center">
+                                            <p className="text-slate-900 font-bold">R$ {brl(req.amount_money)}</p>
+                                            <span className="text-[10px] bg-green-500/20 text-green-400 px-2 py-1 rounded-full font-bold">
+                                                Valor devolvido
+                                            </span>
+                                        </div>
+                                        <p className="text-[11px] text-red-300 mt-2 leading-snug">{req.payout_error}</p>
+                                        <p className="text-[10px] text-gray-500 mt-1">
+                                            {new Date(req.created_at).toLocaleString('pt-BR')}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
                         {/* Withdraw Form */}
-                        <div className="bg-whatsapp-panel/40 p-5 rounded-2xl border border-white/5 space-y-4">
-                            <h3 className="text-white font-bold flex items-center gap-2">
+                        <div className="bg-white/40 p-5 rounded-2xl border border-slate-200 space-y-4">
+                            <h3 className="text-slate-900 font-bold flex items-center gap-2">
                                 <span className="material-icons text-green-400 text-sm">payments</span>
                                 Solicitar Saque
                             </h3>
@@ -581,7 +751,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                         value={withdrawAmount}
                                         onChange={(e) => setWithdrawAmount(e.target.value)}
                                         placeholder="0,00"
-                                        className="w-full bg-black/30 text-white text-2xl font-bold pl-12 pr-4 py-4 rounded-xl border border-white/10 focus:border-green-500 outline-none transition text-center"
+                                        className="w-full bg-slate-50 text-slate-900 text-2xl font-bold pl-12 pr-4 py-4 rounded-xl border border-slate-200 focus:border-green-500 outline-none transition text-center"
                                     />
                                 </div>
                                 <p className="text-[10px] text-gray-500 mt-1">Mínimo: R$ 5,00</p>
@@ -594,7 +764,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                                         key={amount}
                                         onClick={() => setWithdrawAmount(amount.toString())}
                                         disabled={(currentUser.financial_balance || 0) < amount}
-                                        className="py-2 bg-white/5 hover:bg-white/10 text-white rounded-lg text-sm font-bold transition disabled:opacity-30 disabled:cursor-not-allowed"
+                                        className="py-2 bg-slate-100 hover:bg-slate-100 text-slate-900 rounded-lg text-sm font-bold transition disabled:opacity-30 disabled:cursor-not-allowed"
                                     >
                                         R$ {amount}
                                     </button>
@@ -605,7 +775,7 @@ export const DriverProfileEditor: React.FC<DriverProfileEditorProps> = ({ curren
                             <button
                                 onClick={() => setWithdrawAmount((currentUser.financial_balance || 0).toString())}
                                 disabled={!currentUser.financial_balance || currentUser.financial_balance < 5}
-                                className="w-full py-2 bg-white/5 hover:bg-white/10 text-gray-300 rounded-lg text-sm transition disabled:opacity-30"
+                                className="w-full py-2 bg-slate-100 hover:bg-slate-100 text-slate-700 rounded-lg text-sm transition disabled:opacity-30"
                             >
                                 Sacar Todo Saldo
                             </button>

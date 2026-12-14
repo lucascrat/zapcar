@@ -13,7 +13,8 @@
  * essa função é a única que precisa saber ler essa tabela.
  */
 
-import { VehicleCategory } from '../types';
+import { VehicleCategory, CityPricing } from '../types';
+import { distanceKm } from '../utils/geo';
 
 export interface PriceBreakdown {
     price: number;
@@ -88,4 +89,49 @@ export const calculateCategoryPrice = (
     const price = Math.max(calculated, minFare);
 
     return { price, tier, base, perKm, perMinute, minFare, chargeableDistanceKm };
+};
+
+export const CITY_PRICE_FIELDS = [
+    'base_price', 'price_km', 'price_min_fare', 'price_per_minute', 'start_distance_limit',
+    'night_base_price', 'night_price_km', 'night_price_min_fare', 'night_price_per_minute',
+    'dawn_base_price', 'dawn_price_km', 'dawn_price_min_fare', 'dawn_price_per_minute',
+] as const;
+
+/**
+ * Cidade cujos preços valem para uma partida em (lat, lng): a cidade ativa
+ * mais próxima que tenha a partida dentro do raio. Sem coordenadas ou fora de
+ * qualquer cidade: null (vale o preço padrão).
+ */
+export const findCityPricing = (
+    slug: string,
+    cityPrices: CityPricing[],
+    lat?: number | null,
+    lng?: number | null
+): CityPricing | null => {
+    if (lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    let best: CityPricing | null = null;
+    let bestKm = Infinity;
+    for (const c of cityPrices) {
+        if (!c.is_active || c.category_slug !== slug) continue;
+        const km = distanceKm(lat, lng, c.center_lat, c.center_lng);
+        if (km <= Number(c.radius_km) && km < bestKm) { best = c; bestKm = km; }
+    }
+    return best;
+};
+
+/** Categoria com os preços da cidade aplicados por cima dos padrões. */
+export const applyCityPricing = (
+    category: VehicleCategory,
+    cityPrices: CityPricing[],
+    lat?: number | null,
+    lng?: number | null
+): VehicleCategory => {
+    const city = findCityPricing(category.slug, cityPrices, lat, lng);
+    if (!city) return category;
+    const merged: any = { ...category };
+    for (const f of CITY_PRICE_FIELDS) {
+        const v = (city as any)[f];
+        if (v !== null && v !== undefined && v !== '') merged[f] = Number(v);
+    }
+    return merged as VehicleCategory;
 };

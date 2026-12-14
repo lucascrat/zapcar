@@ -1,5 +1,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { brl, coinsLabel } from '../utils/format';
+import { getBestPosition } from '../utils/bestPosition';
 import { UserProfile, UserRole, Ride, DriverStatus, AppSettings, Coupon, Message } from '../types';
 import { fetchOnlineDrivers, createRideRequest, fetchActiveRide, fetchRideById, subscribeToRides, fetchAppSettings, cancelRide, subscribeToProfiles, fetchAvailableCoupons, useCoupon, updateUserProfile, supabase, fetchUserProfile, fetchAdminContact, fetchMessages, subscribeToMessages, markMessagesAsRead } from '../services/supabaseClient';
 import { notifyNextDriver } from '../services/sequentialNotifications';
@@ -10,8 +12,8 @@ import { DriverStories } from './DriverStories';
 import { AppMap } from './AppMap';
 import { RideStatusOverlay } from './RideStatusOverlay';
 import { ChatWindow } from './ChatWindow';
+import { DeleteAccountModal } from './DeleteAccountModal';
 import { sendNotification } from '../services/notificationSender';
-import { RewardsHub } from './RewardsHub';
 import { geocodeForward, geocodeReverse, getDirections } from '../services/placesService';
 import { soundService } from '../services/soundService';
 import { calculateCategoryPrice } from '../services/pricing';
@@ -28,6 +30,44 @@ interface ClientDashboardProps {
     onLogout: () => void;
 }
 
+/** Card do Bingo em destaque (início e Pay): um único atalho, grande e claro. */
+const BingoHighlightCard: React.FC<{ onClick: () => void }> = ({ onClick }) => (
+    <button
+        onClick={onClick}
+        className="w-full bg-gradient-to-br from-brand-400 to-emerald-600 rounded-3xl p-5 text-left shadow-lg active:scale-[0.98] transition-all flex items-center gap-4"
+    >
+        <div className="w-16 h-16 rounded-2xl bg-white/90 flex items-center justify-center shrink-0 shadow">
+            <span className="material-icons text-4xl text-emerald-700">casino</span>
+        </div>
+        <div className="flex-1 min-w-0">
+            <span className="inline-block bg-yellow-300 text-gray-900 text-[10px] font-black px-2 py-0.5 rounded-md uppercase mb-1">Sorteio ativo</span>
+            <p className="text-white font-black text-xl leading-tight">Bingo ChegoJá</p>
+            <p className="text-white/90 text-sm font-medium">Veja sua cartela e concorra a prêmios</p>
+        </div>
+        <span className="material-icons text-white text-3xl">chevron_right</span>
+    </button>
+);
+
+// Destinos recentes do PRÓPRIO cliente (a tabela global de endereços misturaria
+// os de todo mundo).
+const searchMyAddresses = async (clientId: string, query: string) => {
+    let request = supabase.from('rides')
+        .select('destination_address, destination_lat, destination_lng')
+        .eq('client_id', clientId)
+        .order('created_at', { ascending: false })
+        .limit(50);
+    const term = query.trim().replace(/[%_]/g, '');
+    if (term) request = request.ilike('destination_address', `%${term}%`);
+    const { data } = await request;
+    const unique = new Map<string, { address: string; lat: number; lng: number }>();
+    (data || []).forEach((r: any) => {
+        if (r.destination_address && r.destination_lat && !unique.has(r.destination_address)) {
+            unique.set(r.destination_address, { address: r.destination_address, lat: r.destination_lat, lng: r.destination_lng });
+        }
+    });
+    return { data: Array.from(unique.values()).slice(0, 5) };
+};
+
 export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     currentUser,
     onStartChat,
@@ -40,7 +80,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
 }) => {
     const [drivers, setDrivers] = useState<UserProfile[]>([]);
     const [settings, setSettings] = useState<AppSettings | null>(null);
-    const { categories: vehicleCategories } = useVehicleCategories();
+    const { categories: vehicleCategories, categoryAt } = useVehicleCategories();
     const [coupons, setCoupons] = useState<Coupon[]>([]);
     const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
     const [selectedVehicleType, setSelectedVehicleType] = useState<string>('car');
@@ -56,6 +96,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     // 'ride' = corrida de passageiro | 'delivery' = entrega de pacote (99 Entrega style)
     const [serviceMode, setServiceMode] = useState<'ride' | 'delivery'>('ride');
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [showDeleteAccount, setShowDeleteAccount] = useState(false);
     const [isRefreshingWallet, setIsRefreshingWallet] = useState(false);
     const [sidebarCoins, setSidebarCoins] = useState<number>(currentUser.wallet_coins || 0);
 
@@ -71,26 +112,36 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     // pra avisar o cliente assim que o admin responder mesmo com o chat fechado.
     useEffect(() => {
         let unsub: (() => void) | undefined;
+        let cancelled = false;
+        const seen = new Set<string>();
 
         (async () => {
             const admin = await fetchAdminContact();
-            if (!admin) return;
+            if (!admin || cancelled) return;
             setSupportContact(admin);
 
             const msgs = await fetchMessages(currentUser.id, admin.id);
+            if (cancelled) return;
+            msgs.forEach(m => seen.add(m.id));
             setSupportMessages(msgs);
             setUnreadSupportCount(msgs.filter(m => m.receiver_id === currentUser.id && !m.is_read).length);
 
             const sub = subscribeToMessages(currentUser.id, (newMsg) => {
                 if (newMsg.sender_id !== admin.id && newMsg.receiver_id !== admin.id) return;
 
+                // Atualização de uma mensagem já conhecida (ex.: marcada como lida): só atualiza.
+                const isNew = !seen.has(newMsg.id);
+                seen.add(newMsg.id);
                 setSupportMessages(prev => {
-                    if (prev.some(m => m.id === newMsg.id)) return prev;
-                    return [...prev, newMsg];
+                    const i = prev.findIndex(m => m.id === newMsg.id);
+                    if (i === -1) return [...prev, newMsg];
+                    const copy = [...prev];
+                    copy[i] = { ...copy[i], ...newMsg };
+                    return copy;
                 });
 
                 const isReply = newMsg.receiver_id === currentUser.id;
-                if (isReply) {
+                if (isReply && isNew) {
                     if (showSupportChatRef.current) {
                         markMessagesAsRead(currentUser.id, admin.id);
                     } else {
@@ -99,10 +150,11 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                     }
                 }
             });
-            unsub = () => sub.unsubscribe();
+            if (cancelled) sub.unsubscribe();
+            else unsub = () => sub.unsubscribe();
         })();
 
-        return () => unsub?.();
+        return () => { cancelled = true; unsub?.(); };
     }, [currentUser.id]);
 
     // Abre o chat de suporte ao tocar na notificação push de nova mensagem
@@ -130,7 +182,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
         setActiveField(field);
 
         // Load recent addresses from history
-        const { data: historyData } = await supabase.rpc('search_address_history', { p_query: '' });
+        const { data: historyData } = await searchMyAddresses(currentUser.id, '');
         if (historyData && historyData.length > 0) {
             const formattedHistory = historyData.slice(0, 5).map((item: any) => ({
                 description: item.address,
@@ -142,19 +194,20 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
             setRecentAddresses(formattedHistory);
         }
 
-        // Update current location
-        if (navigator.geolocation && (!currentAddress || currentAddress === 'Obtendo localização...')) {
-            navigator.geolocation.getCurrentPosition((pos) => {
-                setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-                if (!isManualOrigin.current) {
-                    geocodeReverse(pos.coords.longitude, pos.coords.latitude).then(address => {
-                        if (address) setCurrentAddress(address);
+        // Partida = localização atual do cliente (GPS). Se ainda não temos
+        // endereço, pede uma leitura agora; se o GPS falhar, usa a última
+        // localização conhecida, que é a mesma usada como ponto de partida.
+        if (!isManualOrigin.current && isOriginPlaceholder(currentAddress)) {
+            if (userLocation) fillOriginFromLocation(userLocation.lat, userLocation.lng, { force: true });
+            if (navigator.geolocation) {
+                // Acompanha o GPS por alguns segundos e fica com a leitura mais precisa.
+                getBestPosition({ onProgress: (pos) => applyGpsFix(pos) })
+                    .then((pos) => applyGpsFix(pos))
+                    .catch((err) => {
+                        console.warn('Erro ao obter localização:', err);
+                        if (!userLocation) setCurrentAddress(prev => isOriginPlaceholder(prev) ? '' : prev);
                     });
-                }
-            }, (err) => {
-                console.warn('Erro ao obter localização:', err);
-                setCurrentAddress(prev => prev === 'Obtendo localização...' ? 'Toque para digitar seu local de partida' : prev);
-            }, { enableHighAccuracy: true, timeout: 10000 });
+            }
         }
     };
 
@@ -173,6 +226,63 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     const [destination, setDestination] = useState<{ lat: number, lng: number, address: string } | null>(null);
     const [recentAddresses, setRecentAddresses] = useState<any[]>([]); // Histórico de endereços
     const isManualOrigin = useRef(false);
+    // Último ponto que virou endereço: evita geocodificar de novo a cada
+    // leitura do GPS (o texto "pulava" e gastava a cota da API).
+    const lastGeocodedOrigin = useRef<{ lat: number; lng: number } | null>(null);
+    const isOriginPlaceholder = (text: string) => !text || text === 'Obtendo localização...' || text === 'Atualizando...';
+
+    // Só a resposta da geocodificação mais recente vale: sem isso, o endereço
+    // de uma posição antiga chegava depois e substituía o atual.
+    const geocodeSeq = useRef(0);
+    // Última leitura de GPS aceita (null = ainda só temos a posição salva no perfil).
+    const gpsFix = useRef<{ lat: number; lng: number; accuracy: number; at: number } | null>(null);
+    // Margem (m) da leitura atual, para o aviso e o círculo no mapa.
+    const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
+    const [showGpsHelp, setShowGpsHelp] = useState(false);
+
+    // Preenche a partida com o endereço da localização do cliente, a menos
+    // que ele tenha digitado/escolhido outra partida (resetManual = botão do GPS).
+    const fillOriginFromLocation = (lat: number, lng: number, opts: { force?: boolean; resetManual?: boolean } = {}) => {
+        if (opts.resetManual) isManualOrigin.current = false;
+        if (isManualOrigin.current) return;
+        const last = lastGeocodedOrigin.current;
+        if (!opts.force && last && Math.abs(last.lat - lat) + Math.abs(last.lng - lng) < 0.0002) return; // ~20 m
+        lastGeocodedOrigin.current = { lat, lng };
+        const seq = ++geocodeSeq.current;
+        geocodeReverse(lng, lat).then(address => {
+            if (!address || seq !== geocodeSeq.current || isManualOrigin.current) return;
+            setCurrentAddress(address);
+        });
+    };
+
+    // Toda leitura do GPS passa por aqui. Se o cliente escolheu a partida, o
+    // GPS não mexe na coordenada (senão o texto mostrava um lugar e o motorista
+    // era enviado para outro). Leitura bem menos precisa que a anterior, logo
+    // em seguida e no mesmo lugar, é ignorada.
+    const applyGpsFix = (pos: GeolocationPosition, opts: { resetManual?: boolean } = {}) => {
+        if (isManualOrigin.current && !opts.resetManual) return;
+        const { latitude: lat, longitude: lng } = pos.coords;
+        const fix = { lat, lng, accuracy: pos.coords.accuracy || 9999, at: Date.now() };
+        const prev = gpsFix.current;
+        if (!opts.resetManual && prev && fix.at - prev.at < 30000 && fix.accuracy > prev.accuracy * 1.5) {
+            const meters = Math.hypot(lat - prev.lat, lng - prev.lng) * 111000;
+            if (meters <= fix.accuracy) return;
+        }
+        gpsFix.current = fix;
+        setGpsAccuracy(fix.accuracy);
+        setUserLocation({ lat, lng });
+        const sharper = !prev || fix.accuracy < prev.accuracy * 0.6;
+        fillOriginFromLocation(lat, lng, { force: sharper || opts.resetManual, resetManual: opts.resetManual });
+    };
+
+    // Assim que houver localização (GPS ou a última salva no perfil), a
+    // partida já aparece preenchida - o cliente só troca se quiser.
+    useEffect(() => {
+        if (userLocation && !isManualOrigin.current && isOriginPlaceholder(currentAddress)) {
+            fillOriginFromLocation(userLocation.lat, userLocation.lng, { force: true });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [userLocation, currentAddress]);
     const activeRideRef = useRef(activeRide);
     activeRideRef.current = activeRide;
     const [estimates, setEstimates] = useState<{ car: number, motorcycle: number, distance: number, time: number } | null>(null);
@@ -200,8 +310,9 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     // atualização futura isolada, dado o tamanho da reescrita de UI que isso
     // exige.
     const calculatePrices = (distanceKm: number, timeMin: number) => {
-        const carCategory = vehicleCategories.find(c => c.slug === 'car');
-        const motoCategory = vehicleCategories.find(c => c.slug === 'motorcycle');
+        // Preço da cidade onde a corrida começa (se o admin cadastrou uma).
+        const carCategory = categoryAt('car', userLocation?.lat, userLocation?.lng);
+        const motoCategory = categoryAt('motorcycle', userLocation?.lat, userLocation?.lng);
         if (!carCategory || !motoCategory) return null;
 
         const windows = settings ? {
@@ -276,17 +387,12 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
             // demorar (GPS frio), garantindo que a localização real do
             // aparelho é sempre usada assim que disponível.
             gpsWatchIdRef.current = navigator.geolocation.watchPosition((pos) => {
-                setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-                // Simple reverse geocode for current location if not manual
-                if (!isManualOrigin.current) {
-                    geocodeReverse(pos.coords.longitude, pos.coords.latitude).then(address => {
-                        if (address) setCurrentAddress(address);
-                    });
-                }
+                applyGpsFix(pos);
             }, (err) => {
+                // Sem GPS agora: o efeito de partida usa a última localização
+                // conhecida (é ela que vai como ponto de partida).
                 console.warn('Erro ao obter localização:', err);
-                setCurrentAddress(prev => prev === 'Obtendo localização...' ? 'Toque para digitar seu local de partida' : prev);
-            }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+            }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
         }
         const profileSub = subscribeToProfiles(() => fetchOnlineDrivers().then(setDrivers));
         const rideSub = subscribeToRides(currentUser.id, 'client', async (updatedRide) => {
@@ -402,7 +508,10 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
     // Function to search addresses (Mapbox + History)
     const handleSearch = async (query: string, field: 'origin' | 'destination') => {
         if (field === 'destination') setDestinationText(query);
-        else setCurrentAddress(query);
+        else {
+            isManualOrigin.current = true; // GPS não sobrescreve o que o cliente digita
+            setCurrentAddress(query);
+        }
 
         if (query.length < 3) {
             setSuggestions([]);
@@ -412,7 +521,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
         setActiveField(field);
 
         // 1. Search in History (Supabase RPC)
-        const { data: historyData } = await supabase.rpc('search_address_history', { p_query: query });
+        const { data: historyData } = await searchMyAddresses(currentUser.id, query);
         const historySuggestions = (historyData || []).map((item: any) => ({
             description: item.address,
             place_id: `history_${item.lat}_${item.lng}`,
@@ -443,7 +552,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
 
         const updateLocation = (lat: number, lng: number, address: string) => {
             if (activeField === 'origin' || field === 'origin') {
-                isManualOrigin.current = true;
+                isManualOrigin.current = true; geocodeSeq.current++;
                 setUserLocation({ lat, lng });
                 setCurrentAddress(address);
                 // Also update map center/marker if needed via effect
@@ -484,6 +593,19 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                 return;
             }
 
+            // Sem leitura do GPS, userLocation é só a posição salva de outro dia.
+            if (!isManualOrigin.current && !gpsFix.current) {
+                notify("Ainda estamos buscando sua localização. Aguarde um instante ou escolha o endereço de partida na lista.");
+                return;
+            }
+
+            // Localização muito aproximada: o motorista pode ir ao lugar errado.
+            if (!isManualOrigin.current && gpsAccuracy != null && gpsAccuracy > 300) {
+                const margem = gpsAccuracy >= 1000 ? `${(gpsAccuracy / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(gpsAccuracy)} m`;
+                const ok = window.confirm(`Sua localização está aproximada (margem de ${margem}).\n\nPartida: ${currentAddress}\n\nSe não for aqui, toque em Cancelar e escolha a partida na lista. Pedir mesmo assim?`);
+                if (!ok) return;
+            }
+
             if (!destination) {
                 notify("Atenção: Você precisa selecionar um destino na lista de sugestões.");
                 return;
@@ -496,7 +618,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
 
             // Aplicar desconto do cupom se válido
             if (selectedCoupon && (selectedCoupon.vehicle_type === 'all' || selectedCoupon.vehicle_type === type)) {
-                discountAmount = selectedCoupon.discount_value;
+                discountAmount = Math.min(selectedCoupon.discount_value, originalPrice);
                 finalPrice = Math.max(0, originalPrice - discountAmount);
             }
 
@@ -518,7 +640,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                 vehicle_type: type,
                 origin_lat: userLocation.lat,
                 origin_lng: userLocation.lng,
-                origin_address: currentAddress,
+                origin_address: isOriginPlaceholder(currentAddress) ? 'Localização atual do cliente' : currentAddress,
                 destination_lat: destination.lat,
                 destination_lng: destination.lng,
                 destination_address: destination.address,
@@ -693,7 +815,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                             </div>
 
                             {/* Wallet Balance in Sidebar */}
-                            <div className="bg-gradient-to-r from-brand-500 to-brand-600 p-4 rounded-2xl shadow-lg shadow-brand-900/20 active:scale-95 transition-transform" onClick={() => { setActiveTab('wallet'); setIsMenuOpen(false); }}>
+                            <div className="bg-gradient-to-r from-brand-500 to-brand-600 p-4 rounded-2xl shadow-lg shadow-brand-900/20 active:scale-95 transition-transform" onClick={() => { setIsMenuOpen(false); if (onOpenWallet) onOpenWallet(); else setActiveTab('wallet'); }}>
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-2">
                                         <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
@@ -720,10 +842,9 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                             <MenuItem icon="map" label="Mapa" active={activeTab === 'home'} onClick={() => { setActiveTab('home'); setIsMenuOpen(false); }} />
                             <MenuItem icon="person" label="Perfil" active={activeTab === 'profile'} onClick={() => { setActiveTab('profile'); setIsMenuOpen(false); }} />
                             {/* <MenuItem icon="people" label="Motoristas" active={activeTab === 'drivers'} onClick={() => { setActiveTab('drivers'); setIsMenuOpen(false); }} /> */}
-                            <MenuItem icon="account_balance_wallet" label="Carteira" active={activeTab === 'wallet'} onClick={() => { setActiveTab('wallet'); setIsMenuOpen(false); }} />
-                            <MenuItem icon="card_giftcard" label="Prêmios" active={activeTab === 'rewards'} onClick={() => { setActiveTab('rewards'); setIsMenuOpen(false); }} />
+                            <MenuItem icon="casino" label="Bingo" onClick={() => { onOpenBingo(); setIsMenuOpen(false); }} />
+                            <MenuItem icon="account_balance_wallet" label="Carteira" active={activeTab === 'wallet'} onClick={() => { setIsMenuOpen(false); if (onOpenWallet) onOpenWallet(); else setActiveTab('wallet'); }} />
                             <div className="h-px bg-white/5 my-3 mx-4"></div>
-                            <MenuItem icon="style" label="Bingo" onClick={() => { onOpenBingo(); setIsMenuOpen(false); }} />
                             <MenuItem icon="support_agent" label="Suporte" badge={unreadSupportCount} onClick={openSupportChat} />
                         </div>
 
@@ -736,13 +857,24 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                 <span className="material-icons text-sm">logout</span>
                                 Sair
                             </button>
+                            <button
+                                onClick={() => { setIsMenuOpen(false); setShowDeleteAccount(true); }}
+                                className="w-full mt-2 py-2 text-gray-400 hover:text-red-400 text-xs font-semibold flex items-center justify-center gap-1"
+                            >
+                                <span className="material-icons text-sm">delete_forever</span>
+                                Excluir minha conta
+                            </button>
                         </div>
 
                         <div className="p-6 border-t border-white/5">
-                            <p className="text-center text-gray-600 text-[10px] font-bold uppercase tracking-widest">ChegoJá v6.2</p>
+                            <p className="text-center text-gray-600 text-[10px] font-bold uppercase tracking-widest">ChegoJá v6.2.6</p>
                         </div>
                     </div>
                 </>
+            )}
+
+            {showDeleteAccount && (
+                <DeleteAccountModal onClose={() => setShowDeleteAccount(false)} onDeleted={onLogout} />
             )}
 
             {/* ---------------------------------------------------------------------------------- */}
@@ -776,8 +908,9 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                         <div className="px-4 space-y-4">
                             {/* Card do Mapa */}
                             <div className="chegoja-map-card rounded-3xl overflow-hidden shadow-lg h-52 relative bg-gray-200">
-                                <AppMap drivers={drivers} userLocation={userLocation} onMarkerClick={onStartChat} settings={settings} />
+                                <AppMap drivers={drivers} userLocation={userLocation} userAccuracy={gpsAccuracy} onMarkerClick={onStartChat} settings={settings} />
                             </div>
+
 
                             {/* Barra de Busca "Para onde vamos?" */}
                             <button
@@ -811,27 +944,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
 
                             {/* Praticidade / Atalhos */}
                             <div>
-                                <h3 className="text-gray-900 font-black text-lg mb-3 px-1">Praticidade no dia a dia</h3>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <button
-                                        onClick={() => setActiveTab('rewards')}
-                                        className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl p-4 text-left active:scale-[0.98] transition-all shadow-sm"
-                                    >
-                                        <div className="h-1 w-8 bg-blue-500 rounded-full mb-2"></div>
-                                        <p className="text-gray-900 font-black text-sm uppercase leading-tight">Cupons de Desconto</p>
-                                        <p className="text-gray-600 text-xs mt-1">Economize nas corridas!</p>
-                                        <span className="material-icons text-blue-500 text-3xl mt-2">local_offer</span>
-                                    </button>
-                                    <button
-                                        onClick={onOpenBingo}
-                                        className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-2xl p-4 text-left active:scale-[0.98] transition-all shadow-sm"
-                                    >
-                                        <div className="h-1 w-8 bg-orange-500 rounded-full mb-2"></div>
-                                        <p className="text-gray-900 font-black text-sm uppercase leading-tight">Sorteio Ativo</p>
-                                        <p className="text-gray-600 text-xs mt-1">Veja sua cartela do Bingo</p>
-                                        <span className="material-icons text-orange-500 text-3xl mt-2">emoji_events</span>
-                                    </button>
-                                </div>
+                                <BingoHighlightCard onClick={onOpenBingo} />
                             </div>
                         </div>
                     </div>
@@ -922,7 +1035,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                         <div className="flex items-center justify-between">
                             <button onClick={() => setIsMenuOpen(true)} className="flex items-center gap-3 active:scale-95 transition-transform">
                                 <img src={currentUser.avatar_url || "/logo.png"} className="w-11 h-11 rounded-full object-cover border-2 border-white shadow" />
-                                <h1 className="chegoja-header-name text-gray-900 font-black text-2xl tracking-tight">Olá, {currentUser.username.split(' ')[0]}</h1>
+                                <h1 className="chegoja-header-name text-gray-900 font-black text-2xl tracking-tight">Olá, {currentUser.username.split(' ')[0]}!</h1>
                             </button>
                             <button onClick={() => setActiveTab('profile')} className="shrink-0 w-10 h-10 rounded-full bg-black/10 flex items-center justify-center active:scale-95">
                                 <span className="material-icons text-gray-900">person</span>
@@ -934,10 +1047,10 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                         <div className="px-4 space-y-4">
                             {/* Card de Saldo */}
                             <div className="bg-white rounded-3xl p-6 shadow-lg">
-                                <p className="text-gray-500 font-bold text-sm mb-1">Saldo na Carteira (R$)</p>
+                                <p className="text-gray-500 font-bold text-sm mb-1">Suas moedas valem</p>
                                 <div className="flex items-center justify-between">
                                     <p className="chegoja-pay-balance text-gray-900 font-black text-4xl tracking-tight">
-                                        {((currentUser.financial_balance || 0) + (sidebarCoins * (settings?.coin_value_brl || 0))).toFixed(2).replace('.', ',')}
+                                        R$ {brl((currentUser.financial_balance || 0) + (sidebarCoins * (settings?.coin_value_brl || 0)))}
                                     </p>
                                     <button
                                         onClick={onOpenWallet}
@@ -948,7 +1061,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                 </div>
                                 <div className="flex items-center gap-2 mt-2">
                                     <span className="material-icons text-brand-600 text-sm">stars</span>
-                                    <span className="text-gray-600 text-sm font-bold">{sidebarCoins} moedas acumuladas</span>
+                                    <span className="text-gray-600 text-sm font-bold">{coinsLabel(sidebarCoins)} {sidebarCoins === 1 ? 'acumulada' : 'acumuladas'}</span>
                                 </div>
 
                                 {/* Atalhos dentro do card */}
@@ -961,37 +1074,15 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                         <span className="material-icons text-gray-900 text-2xl">receipt_long</span>
                                         <span className="text-gray-700 text-xs font-bold">Extrato</span>
                                     </button>
-                                    <button onClick={() => setActiveTab('rewards')} className="flex flex-col items-center gap-2 active:scale-95 transition-all">
-                                        <span className="material-icons text-gray-900 text-2xl">local_offer</span>
-                                        <span className="text-gray-700 text-xs font-bold">Cupons</span>
+                                    <button onClick={onOpenBingo} className="flex flex-col items-center gap-2 active:scale-95 transition-all">
+                                        <span className="material-icons text-gray-900 text-2xl">casino</span>
+                                        <span className="text-gray-700 text-xs font-bold">Bingo</span>
                                     </button>
                                 </div>
                             </div>
 
-                            {/* Serviços */}
-                            <div>
-                                <div className="flex items-center justify-between px-1 mb-3">
-                                    <h3 className="text-gray-900 font-black text-lg">Serviços</h3>
-                                </div>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <button onClick={() => setActiveTab('rewards')} className="bg-white rounded-2xl p-4 text-left shadow-sm active:scale-[0.98] transition-all relative overflow-hidden">
-                                        <span className="absolute top-3 right-3 bg-teal-100 text-teal-700 text-[9px] font-black px-2 py-0.5 rounded-md uppercase">Grátis</span>
-                                        <div className="w-10 h-10 rounded-xl bg-teal-50 flex items-center justify-center mb-2">
-                                            <span className="material-icons text-teal-600">card_giftcard</span>
-                                        </div>
-                                        <p className="text-gray-900 font-black text-sm">Prêmios</p>
-                                        <p className="text-gray-500 text-xs">Recompensas e cupons</p>
-                                    </button>
-                                    <button onClick={onOpenBingo} className="bg-white rounded-2xl p-4 text-left shadow-sm active:scale-[0.98] transition-all relative overflow-hidden">
-                                        <span className="absolute top-3 right-3 bg-orange-100 text-orange-700 text-[9px] font-black px-2 py-0.5 rounded-md uppercase">Ativo</span>
-                                        <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center mb-2">
-                                            <span className="material-icons text-orange-500">casino</span>
-                                        </div>
-                                        <p className="text-gray-900 font-black text-sm">Bingo</p>
-                                        <p className="text-gray-500 text-xs">Sorteio de prêmios</p>
-                                    </button>
-                                </div>
-                            </div>
+                            {/* Bingo em destaque */}
+                            <BingoHighlightCard onClick={onOpenBingo} />
 
                             {/* Banners também aparecem na área Pay */}
                             <AdBanner />
@@ -1033,33 +1124,29 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                             <input
                                                 ref={originInputRef}
                                                 type="text"
-                                                value={currentAddress}
+                                                value={isOriginPlaceholder(currentAddress) ? '' : currentAddress}
                                                 onChange={(e) => handleSearch(e.target.value, 'origin')}
                                                 onFocus={() => setActiveField('origin')}
                                                 className="bg-transparent flex-1 text-gray-900 text-sm font-medium outline-none placeholder-gray-500"
-                                                placeholder="Minha localização"
+                                                placeholder={currentAddress || 'Digite o local de partida'}
                                             />
                                             {currentAddress !== 'Obtendo localização...' && (
                                                 <button
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        if (navigator.geolocation) {
-                                                            setCurrentAddress('Atualizando...');
-                                                            navigator.geolocation.getCurrentPosition((pos) => {
-                                                                setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-                                                                {
-                                                                    geocodeReverse(pos.coords.longitude, pos.coords.latitude).then(address => {
-                                                                        if (address) {
-                                                                            setCurrentAddress(address);
-                                                                            isManualOrigin.current = false;
-                                                                        }
-                                                                    });
-                                                                }
-                                                            }, (err) => {
+                                                        // Volta a partida para a localização atual (GPS).
+                                                        setCurrentAddress('Atualizando...');
+                                                        const fallback = () => {
+                                                            if (userLocation) fillOriginFromLocation(userLocation.lat, userLocation.lng, { force: true, resetManual: true });
+                                                            else setCurrentAddress('');
+                                                        };
+                                                        if (!navigator.geolocation) { fallback(); return; }
+                                                        getBestPosition({ onProgress: (pos) => applyGpsFix(pos, { resetManual: true }) })
+                                                            .then((pos) => applyGpsFix(pos, { resetManual: true }))
+                                                            .catch((err) => {
                                                                 console.warn('Erro ao atualizar localização:', err);
-                                                                setCurrentAddress('Toque para digitar seu local de partida');
-                                                            }, { enableHighAccuracy: true, timeout: 10000 });
-                                                        }
+                                                                fallback();
+                                                            });
                                                     }}
                                                     className="w-6 h-6 rounded-full bg-accent-50 flex items-center justify-center hover:bg-accent-100 transition shrink-0"
                                                     title="Atualizar localização"
@@ -1174,6 +1261,7 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                         <AppMap
                             drivers={drivers.filter(d => d.vehicle_type === selectedVehicleType)}
                             userLocation={userLocation}
+                            userAccuracy={isManualOrigin.current ? null : gpsAccuracy}
                             settings={settings}
                             showRoute={true}
                             routeOrigin={userLocation}
@@ -1233,245 +1321,144 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                             </div>
                         )}
 
-                        {/* STEP B: VEHICLE SELECTION BOTTOM SHEET */}
-                        {viewState === 'vehicle_select' && (
-                            <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-[32px] shadow-[0_-8px_32px_rgba(0,0,0,0.15)] z-30 overflow-hidden flex flex-col max-h-[60%] animate-slide-up border-t border-gray-200 pb-16">
-                                <div className="p-4 border-b border-gray-200 flex items-center justify-between bg-gray-50">
-                                    <h3 className="text-gray-900 font-bold text-sm pl-2">
+                        {/* STEP B: VEHICLE SELECTION BOTTOM SHEET
+                            Compacto: veículos e cupons cabem sem rolar e o botão de
+                            pedir fica sempre fixo no rodapé (clientes não sabiam que
+                            precisavam rolar para achar o botão). */}
+                        {viewState === 'vehicle_select' && (() => {
+                            const vehicleName = (type: 'car' | 'motorcycle') =>
+                                type === 'car' ? (settings?.car_name || 'Carro') : (settings?.moto_name || 'Moto');
+                            const priceFor = (type: 'car' | 'motorcycle') => {
+                                const base = type === 'car'
+                                    ? (estimates ? estimates.car : (settings?.car_base_price || 0))
+                                    : (estimates ? estimates.motorcycle : (settings?.moto_base_price || 0));
+                                const hasDiscount = !!selectedCoupon && (selectedCoupon.vehicle_type === 'all' || selectedCoupon.vehicle_type === type);
+                                return { base, final: hasDiscount ? Math.max(0, base - selectedCoupon!.discount_value) : base, hasDiscount };
+                            };
+                            const vehicles: Array<{ type: 'car' | 'motorcycle'; icon: string; fallback: string; seats: number; desc: string }> = [
+                                { type: 'car', icon: settings?.car_icon_url || '/images/car_icon_3d.png', fallback: 'https://cdn-icons-png.flaticon.com/512/3097/3097180.png', seats: 4, desc: settings?.car_description || 'Viagem econômica' },
+                                { type: 'motorcycle', icon: settings?.moto_icon_url || '/images/moto_icon_3d.png', fallback: 'https://cdn-icons-png.flaticon.com/512/3233/3233315.png', seats: 1, desc: settings?.moto_description || 'Rapidez e agilidade' },
+                            ];
+                            const selectedType: 'car' | 'motorcycle' = selectedVehicleType === 'motorcycle' ? 'motorcycle' : 'car';
+                            const selectedPrice = priceFor(selectedType);
+                            const isCar = selectedVehicleType === 'car';
+
+                            return (
+                                <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-[28px] shadow-[0_-8px_32px_rgba(0,0,0,0.15)] z-30 flex flex-col max-h-[65%] animate-slide-up border-t border-gray-200">
+                                    <div className="flex justify-center pt-2">
+                                        <div className="w-10 h-1 rounded-full bg-gray-300" />
+                                    </div>
+                                    <h3 className="text-gray-900 font-bold text-sm px-5 pt-2 pb-2">
                                         {serviceMode === 'delivery' ? '📦 Escolha o veículo da entrega' : 'Escolha como viajar'}
                                     </h3>
-                                    <span className="text-[10px] bg-accent-100 text-accent-700 px-2 py-1 rounded-lg font-bold">
-                                        {serviceMode === 'delivery' ? 'Entrega' : 'Opcionais'}
-                                    </span>
-                                </div>
 
-                                <div className="overflow-y-auto p-4 space-y-3 pb-32">
-                                    {/* Available Coupons Section */}
-                                    {coupons.length > 0 && (
-                                        <div className="mb-6">
-                                            <h4 className="text-gray-900 font-black text-[10px] uppercase tracking-widest mb-3 px-1">Cupons Disponíveis</h4>
-                                            <div className="flex overflow-x-auto pb-4 gap-3 snap-x scrollbar-hide -mx-1 px-1">
-                                                {coupons.map((coupon) => (
-                                                    <div
-                                                        key={coupon.id}
-                                                        onClick={() => {
-                                                            if (selectedCoupon?.id === coupon.id) {
-                                                                setSelectedCoupon(null);
-                                                            } else {
-                                                                setSelectedCoupon(coupon);
-                                                            }
-                                                        }}
-                                                        className={`
-                                                            min-w-[150px] w-[150px] snap-start
-                                                            bg-emerald-50/60
-                                                            border-2 rounded-[24px] p-3 cursor-pointer 
-                                                            transition-all active:scale-[0.98] flex flex-col gap-2
-                                                            ${selectedCoupon?.id === coupon.id
-                                                                ? 'border-green-600 shadow-lg shadow-green-100'
-                                                                : 'border-green-100 hover:border-green-200'}
-                                                        `}
-                                                    >
-                                                        {/* Coupon Badge/Image */}
-                                                        <div className="w-10 h-10 rounded-xl overflow-hidden bg-white/80 flex items-center justify-center border border-green-100 shrink-0">
-                                                            {coupon.image_url ? (
-                                                                <img src={coupon.image_url} className="w-full h-full object-cover" />
-                                                            ) : (
-                                                                <span className="material-icons text-green-600 text-xl">local_offer</span>
-                                                            )}
-                                                        </div>
+                                    <div className="overflow-y-auto min-h-0 px-4 space-y-2 pb-2">
+                                        {/* Cupons: uma linha de etiquetas pequenas */}
+                                        {coupons.length > 0 && (
+                                            <div className="flex overflow-x-auto gap-2 scrollbar-hide -mx-4 px-4 pb-1">
+                                                {coupons.map((coupon) => {
+                                                    const active = selectedCoupon?.id === coupon.id;
+                                                    return (
+                                                        <button
+                                                            key={coupon.id}
+                                                            onClick={() => setSelectedCoupon(active ? null : coupon)}
+                                                            className={`shrink-0 flex items-center gap-1.5 pl-2 pr-3 py-1.5 rounded-full border text-xs font-bold transition-colors active:scale-[0.97] ${active
+                                                                ? 'bg-green-600 border-green-600 text-white'
+                                                                : 'bg-emerald-50 border-green-200 text-green-800'}`}
+                                                        >
+                                                            <span className="material-icons text-sm">{active ? 'check_circle' : 'local_offer'}</span>
+                                                            R$ {brl(coupon.discount_value)} OFF
+                                                            <span className={`font-semibold ${active ? 'text-green-100' : 'text-green-600'}`}>
+                                                                · {coupon.vehicle_type === 'all' ? 'Todos' : (coupon.vehicle_type === 'car' ? 'Carro' : 'Moto')}
+                                                            </span>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
 
-                                                        {/* Coupon Info */}
-                                                        <div className="flex-1">
-                                                            <p className="text-gray-900 font-black text-sm leading-tight">
-                                                                R$ {coupon.discount_value.toFixed(2)} OFF
-                                                            </p>
-                                                            <p className="text-gray-500 text-[8px] uppercase font-bold tracking-tight mt-0.5 leading-none">
-                                                                Válido para: {coupon.vehicle_type === 'all' ? 'Qualquer veículo' : (coupon.vehicle_type === 'car' ? 'Carro' : 'Moto')}
-                                                            </p>
-                                                        </div>
-
-                                                        {/* Action Row */}
-                                                        <div className="flex items-center gap-2 mt-1">
-                                                            <button
-                                                                className={`flex-1 py-1.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-colors ${selectedCoupon?.id === coupon.id
-                                                                    ? 'bg-green-600 text-white'
-                                                                    : 'bg-white border border-green-200 text-green-700 hover:bg-green-50'
-                                                                    }`}
-                                                            >
-                                                                {selectedCoupon?.id === coupon.id ? 'Aplicado' : 'Aplicar'}
-                                                            </button>
-
-                                                            <div className="w-8 h-8 rounded-xl bg-white border border-red-50 flex items-center justify-center group/del" onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                // If you want actual deletion logic here, otherwise it's just visual.
-                                                                // Since it's in the client dashboard, maybe just a "hide" or "not interested".
-                                                            }}>
-                                                                <span className="material-icons text-gray-300 group-hover/del:text-red-500 text-sm">delete</span>
+                                        {vehicles.map((v) => {
+                                            const selected = selectedVehicleType === v.type;
+                                            const price = priceFor(v.type);
+                                            const tone = v.type === 'car'
+                                                ? { border: 'border-accent-500 bg-accent-50/40', check: 'bg-accent-600', price: 'text-accent-600' }
+                                                : { border: 'border-orange-500 bg-orange-50/40', check: 'bg-orange-500', price: 'text-orange-600' };
+                                            return (
+                                                <div
+                                                    key={v.type}
+                                                    onClick={() => setSelectedVehicleType(v.type)}
+                                                    className={`border-2 ${selected ? tone.border : 'border-gray-200 bg-gray-50'} rounded-2xl px-3 py-2 flex items-center gap-3 cursor-pointer active:scale-[0.99] transition-all`}
+                                                >
+                                                    <div className="relative shrink-0">
+                                                        <img
+                                                            src={v.icon}
+                                                            className="w-11 h-11 object-contain"
+                                                            onError={(e) => (e.currentTarget.src = v.fallback)}
+                                                        />
+                                                        {selected && (
+                                                            <div className={`absolute -top-1 -right-1 ${tone.check} text-white rounded-full w-4 h-4 flex items-center justify-center shadow`}>
+                                                                <span className="material-icons text-[11px]">check</span>
                                                             </div>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex items-center gap-1.5">
+                                                            <h3 className="text-gray-900 font-black text-sm truncate">{vehicleName(v.type)}</h3>
+                                                            <span className="material-icons text-gray-500 text-[12px]">person</span>
+                                                            <span className="text-gray-600 text-xs font-bold">{v.seats}</span>
                                                         </div>
+                                                        <p className="text-gray-500 text-[11px] truncate">{v.desc}</p>
                                                     </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {/* Car Option */}
-                                    <div
-                                        onClick={() => setSelectedVehicleType('car')}
-                                        className={`bg-gray-100 border-2 ${selectedVehicleType === 'car' ? 'border-accent-500 bg-accent-50/30' : 'border-gray-200'} rounded-2xl p-4 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all group shadow-sm`}
-                                    >
-                                        <div className="flex items-center gap-4">
-                                            <div className="relative">
-                                                <img
-                                                    src={settings?.car_icon_url || "/images/car_icon_3d.png"}
-                                                    className="w-16 h-16 object-contain drop-shadow-lg group-hover:scale-110 transition-transform"
-                                                    onError={(e) => (e.currentTarget.src = 'https://cdn-icons-png.flaticon.com/512/3097/3097180.png')}
-                                                />
-                                                {selectedVehicleType === 'car' && (
-                                                    <div className="absolute -top-1 -right-1 bg-accent-600 text-white rounded-full p-0.5 shadow-md">
-                                                        <span className="material-icons text-[12px]">check</span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                            <div>
-                                                <div className="flex items-center gap-2">
-                                                    <h3 className="text-gray-900 font-black text-sm">{settings?.car_name || 'Mob Comum'}</h3>
-                                                    <span className="material-icons text-gray-500 text-[10px]">person</span>
-                                                    <span className="text-gray-600 text-xs font-bold">4</span>
-                                                </div>
-                                                <p className="text-gray-600 text-[10px] uppercase font-black tracking-tighter">{settings?.car_description || 'Viagem econômica'}</p>
-                                            </div>
-                                        </div>
-                                        <div className="text-right">
-                                            {(() => {
-                                                const basePrice = estimates ? estimates.car : (settings?.car_base_price || 0);
-                                                let finalPrice = basePrice;
-                                                const hasDiscount = selectedCoupon && (selectedCoupon.vehicle_type === 'all' || selectedCoupon.vehicle_type === 'car');
-
-                                                if (hasDiscount) {
-                                                    const disc = selectedCoupon.discount_value;
-                                                    finalPrice = Math.max(0, basePrice - disc);
-                                                }
-
-                                                return (
-                                                    <>
-                                                        {hasDiscount && (
-                                                            <p className="text-gray-400 line-through text-[10px] font-bold">R$ {basePrice.toFixed(2)}</p>
+                                                    <div className="text-right shrink-0">
+                                                        {price.hasDiscount && (
+                                                            <p className="text-gray-400 line-through text-[10px] font-bold leading-none">R$ {brl(price.base)}</p>
                                                         )}
-                                                        <p className="text-accent-600 font-black text-lg">R$ {finalPrice.toFixed(2)}</p>
-                                                    </>
-                                                );
-                                            })()}
-                                        </div>
+                                                        <p className={`${tone.price} font-black text-base leading-tight`}>R$ {brl(price.final)}</p>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
 
-                                    {/* Moto Option */}
-                                    <div
-                                        onClick={() => setSelectedVehicleType('motorcycle')}
-                                        className={`bg-gray-100 border-2 ${selectedVehicleType === 'motorcycle' ? 'border-orange-500 bg-orange-50/30' : 'border-gray-200'} rounded-2xl p-4 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all group shadow-sm`}
-                                    >
-                                        <div className="flex items-center gap-4">
-                                            <div className="relative">
-                                                <img
-                                                    src={settings?.moto_icon_url || "/images/moto_icon_3d.png"}
-                                                    className="w-16 h-16 object-contain drop-shadow-lg group-hover:scale-110 transition-transform"
-                                                    onError={(e) => (e.currentTarget.src = 'https://cdn-icons-png.flaticon.com/512/3233/3233315.png')}
-                                                />
-                                                {selectedVehicleType === 'motorcycle' && (
-                                                    <div className="absolute -top-1 -right-1 bg-orange-500 text-white rounded-full p-0.5 shadow-md">
-                                                        <span className="material-icons text-[12px]">check</span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                            <div>
-                                                <div className="flex items-center gap-2">
-                                                    <h3 className="text-gray-900 font-black text-sm">{settings?.moto_name || 'Mob Moto'}</h3>
-                                                    <span className="material-icons text-gray-500 text-[10px]">person</span>
-                                                    <span className="text-gray-600 text-xs font-bold">1</span>
-                                                </div>
-                                                <p className="text-gray-600 text-[10px] uppercase font-black tracking-tighter">{settings?.moto_description || 'Rapidez e agilidade'}</p>
-                                            </div>
-                                        </div>
-                                        <div className="text-right">
-                                            {(() => {
-                                                const basePrice = estimates ? estimates.motorcycle : (settings?.moto_base_price || 0);
-                                                let finalPrice = basePrice;
-                                                const hasDiscount = selectedCoupon && (selectedCoupon.vehicle_type === 'all' || selectedCoupon.vehicle_type === 'motorcycle');
-
-                                                if (hasDiscount) {
-                                                    const disc = selectedCoupon.discount_value;
-                                                    finalPrice = Math.max(0, basePrice - disc);
-                                                }
-
-                                                return (
-                                                    <>
-                                                        {hasDiscount && (
-                                                            <p className="text-gray-400 line-through text-[10px] font-bold">R$ {basePrice.toFixed(2)}</p>
-                                                        )}
-                                                        <p className="text-orange-600 font-black text-lg">R$ {finalPrice.toFixed(2)}</p>
-                                                    </>
-                                                );
-                                            })()}
-                                        </div>
-                                    </div>
-
-
-
-                                    {/* Payment Method Selector */}
-                                    <button
-                                        onClick={() => {
-                                            // Toggle payment selector
-                                            const methods: Array<'cash' | 'pix' | 'card' | 'coins'> = ['cash', 'pix', 'card', 'coins'];
-                                            const currentIndex = methods.indexOf(paymentMethod);
-                                            const nextIndex = (currentIndex + 1) % methods.length;
-                                            setPaymentMethod(methods[nextIndex]);
-                                        }}
-                                        className="flex items-center gap-3 py-2 px-1 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer active:scale-[0.98]"
-                                    >
-                                        <div className={`w-6 h-6 rounded flex items-center justify-center ${paymentMethod === 'cash' ? 'bg-green-100' :
-                                            paymentMethod === 'pix' ? 'bg-teal-100' :
-                                                paymentMethod === 'card' ? 'bg-blue-100' :
-                                                    'bg-brand-100'
-                                            }`}>
-                                            <span className={`material-icons text-xs ${paymentMethod === 'cash' ? 'text-green-600' :
+                                    {/* Rodapé fixo: pagamento + botão de pedir, sempre visível */}
+                                    <div className="px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-gray-100 bg-white space-y-2">
+                                        <button
+                                            onClick={() => {
+                                                const methods: Array<'cash' | 'pix' | 'card' | 'coins'> = ['cash', 'pix', 'card', 'coins'];
+                                                setPaymentMethod(methods[(methods.indexOf(paymentMethod) + 1) % methods.length]);
+                                            }}
+                                            className="w-full flex items-center gap-2 py-1 px-1 rounded-lg active:bg-gray-100"
+                                        >
+                                            <span className={`material-icons text-base ${paymentMethod === 'cash' ? 'text-green-600' :
                                                 paymentMethod === 'pix' ? 'text-teal-600' :
-                                                    paymentMethod === 'card' ? 'text-blue-600' :
-                                                        'text-brand-700'
-                                                }`}>
-                                                {paymentMethod === 'cash' ? 'attach_money' :
-                                                    paymentMethod === 'pix' ? 'pix' :
-                                                        paymentMethod === 'card' ? 'credit_card' :
-                                                            'stars'}
+                                                    paymentMethod === 'card' ? 'text-blue-600' : 'text-brand-700'}`}>
+                                                {paymentMethod === 'cash' ? 'attach_money' : paymentMethod === 'pix' ? 'pix' : paymentMethod === 'card' ? 'credit_card' : 'stars'}
                                             </span>
-                                        </div>
-                                        <div className="flex-1 text-left">
-                                            <p className="text-gray-900 font-bold text-xs">
-                                                {paymentMethod === 'cash' ? 'Dinheiro' :
-                                                    paymentMethod === 'pix' ? 'PIX' :
-                                                        paymentMethod === 'card' ? 'Cartão' :
-                                                            'Moedas do App'}
-                                            </p>
-                                            <p className="text-gray-600 text-[10px]">
-                                                {paymentMethod === 'coins'
-                                                    ? `Saldo: ${currentUser.wallet_coins || 0} moedas • Toque para trocar`
-                                                    : 'Forma de pagamento • Toque para trocar'}
-                                            </p>
-                                        </div>
-                                        <span className="material-icons text-gray-400 text-sm">sync</span>
-                                    </button>
+                                            <span className="text-gray-900 font-bold text-xs">
+                                                {paymentMethod === 'cash' ? 'Dinheiro' : paymentMethod === 'pix' ? 'PIX' : paymentMethod === 'card' ? 'Cartão' : 'Moedas do App'}
+                                            </span>
+                                            <span className="text-gray-500 text-[11px] flex-1 text-left truncate">
+                                                {paymentMethod === 'coins' ? `· Saldo: ${coinsLabel(currentUser.wallet_coins)}` : ''}
+                                            </span>
+                                            <span className="text-gray-500 text-[11px] font-semibold">Trocar</span>
+                                            <span className="material-icons text-gray-400 text-sm">sync</span>
+                                        </button>
 
-                                    {/* Main Action Button - BIGGER with more padding */}
-                                    <button
-                                        onClick={() => handleRequestRide(selectedVehicleType)}
-                                        className={`w-full ${selectedVehicleType === 'car' ? 'bg-accent-500 hover:bg-accent-600 text-accent-ink' : 'bg-orange-500 hover:bg-orange-600 text-white'} py-5 rounded-2xl font-black text-base shadow-xl active:scale-[0.98] transition-all mb-24`}
-                                    >
-                                        {serviceMode === 'delivery'
-                                            ? `Pedir Entrega de ${selectedVehicleType === 'car' ? (settings?.car_name || 'CARRO') : (settings?.moto_name || 'MOTO')}`
-                                            : `Confirmar ${selectedVehicleType === 'car' ? (settings?.car_name || 'CARRO') : (settings?.moto_name || 'MOTO')}`}
-                                    </button>
+                                        <button
+                                            onClick={() => handleRequestRide(selectedVehicleType)}
+                                            className={`w-full ${isCar ? 'bg-accent-500 hover:bg-accent-600 text-accent-ink' : 'bg-orange-500 hover:bg-orange-600 text-white'} py-4 rounded-2xl font-black text-base shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2`}
+                                        >
+                                            <span>
+                                                {serviceMode === 'delivery'
+                                                    ? `Pedir entrega de ${vehicleName(selectedType)}`
+                                                    : `Pedir ${vehicleName(selectedType)}`}
+                                            </span>
+                                            <span className="opacity-80">· R$ {brl(selectedPrice.final)}</span>
+                                        </button>
+                                    </div>
                                 </div>
-                            </div>
-                        )}
+                            );
+                        })()}
                     </div>
                 </div>
             )}
@@ -1720,17 +1707,6 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                         </div>
                     )}
 
-                    {activeTab === 'rewards' && (
-                        /* Rewards View */
-                        <div className="h-full flex flex-col bg-[#111b21] pb-safe-area">
-                            <div className="p-4 flex items-center gap-4">
-                                <button onClick={() => setActiveTab('home')} className="material-icons text-white">arrow_back</button>
-                                <h2 className="text-xl font-black text-white uppercase">Prêmios & Cupons</h2>
-                            </div>
-                            <RewardsHub currentUser={currentUser} onClose={() => setActiveTab('home')} onUpdateUser={() => { }} />
-                        </div>
-                    )}
-
                     {activeTab === 'wallet' && (
                         /* Wallet View */
                         <div className="p-6 space-y-8 animate-fade-in overflow-y-auto h-full pb-24 bg-[#111b21]">
@@ -1743,10 +1719,10 @@ export const ClientDashboard: React.FC<ClientDashboardProps> = ({
                                 <div className="relative z-10 text-center">
                                     <p className="text-white/70 text-xs font-bold uppercase tracking-widest mb-2">Saldo Disponível</p>
                                     <h3 className="chegoja-pay-balance text-4xl font-black text-white">
-                                        R$ {((currentUser.financial_balance || 0) + ((currentUser.wallet_coins || 0) * (settings?.coin_value_brl || 0))).toFixed(2)}
+                                        R$ {brl(((currentUser.financial_balance || 0) + ((currentUser.wallet_coins || 0) * (settings?.coin_value_brl || 0))))}
                                     </h3>
                                     <div className="mt-6 flex flex-col gap-4 items-center">
-                                        <div className="bg-black/20 px-4 py-2 rounded-full"><span className="text-white font-bold">{currentUser.wallet_coins || 0} Moedas</span></div>
+                                        <div className="bg-black/20 px-4 py-2 rounded-full"><span className="text-white font-bold">{coinsLabel(currentUser.wallet_coins)}</span></div>
                                         <button
                                             onClick={onOpenWallet}
                                             className="bg-white text-[#00a884] px-6 py-3 rounded-full font-black text-xs uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-lg flex items-center gap-2"

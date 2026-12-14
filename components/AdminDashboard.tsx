@@ -2629,24 +2629,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
                                     </div>
                                 </div>
 
-                                {/* Marquee Banner Settings (NOVO) */}
-                                <div className="md:col-span-2 bg-gradient-to-r from-purple-900 to-indigo-900 p-6 rounded-xl shadow-lg border border-purple-700 text-white">
-                                    <div className="flex items-center gap-2 mb-4 text-yellow-300 font-bold border-b border-white/20 pb-2">
-                                        <span className="material-icons">campaign</span> Tarjeta de Avisos (Letreiro)
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-200 mb-2">Texto do Letreiro (passa no topo do app)</label>
-                                        <textarea
-                                            rows={2}
-                                            value={appSettings.marquee_text}
-                                            onChange={e => setAppSettings({ ...appSettings, marquee_text: e.target.value })}
-                                            className="w-full p-3 border border-white/20 rounded-lg bg-black/30 text-white placeholder-gray-400 focus:ring-2 ring-yellow-400 outline-none"
-                                            placeholder="Digite o texto promocional aqui..."
-                                        />
-                                        <p className="text-xs text-gray-400 mt-2">Dica: Use emojis para chamar atenção. O texto se repete automaticamente.</p>
-                                    </div>
-                                </div>
-
                                 {/* Ícones do Mapa (Customização) */}
                                 <div className="md:col-span-2 bg-white p-6 rounded-xl shadow-lg border border-gray-200 mt-0">
                                     <div className="flex items-center gap-2 mb-4 text-gray-800 font-bold border-b pb-2">

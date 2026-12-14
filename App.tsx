@@ -16,7 +16,6 @@ import { AdminPasswordReset } from './components/AdminPasswordReset';
 import { WalletScreen } from './components/WalletScreen';
 import { InstantStore } from './components/InstantStore';
 import { RewardsHub } from './components/RewardsHub';
-import { MarqueeBanner } from './components/MarqueeBanner';
 import { RidePaymentModal } from './components/RidePaymentModal';
 import { DriverProfileEditor } from './components/DriverProfileEditor';
 import { DriverDashboard } from './components/DriverDashboard';
@@ -41,11 +40,16 @@ import {
   acceptRide, // Import accept
   updateRideStatus, // Import update status
   fetchActiveRide, // Import fetch active
-  updateDriverBalanceForCoupon,
   supabase, // Import supabase
-  fetchAdminContact
+  fetchAdminContact,
+  getSessionToken,
+  isOwnSessionUser,
+  endSession,
+  SESSION_EXPIRED_EVENT
 } from './services/supabaseClient';
-import { acceptRideSequential, rejectRideSequential, checkNotificationTimeouts } from './services/sequentialNotifications';
+import { acceptRideSequential, rejectRideSequential } from './services/sequentialNotifications';
+import { isNativeApp, startDriverBackgroundTracking, stopDriverBackgroundTracking, sendDriverLocationNative } from './services/nativeLocation';
+import { distanceKm, DISPATCH_RADIUS_KM } from './utils/geo';
 import { activatePlan, checkSubscriptionStatus } from './services/paymentService';
 import { UserProfile, UserRole, DriverStatus, Message, BroadcastMessage, Ride, AppSettings } from './types';
 import { APP_NAME } from './constants';
@@ -54,7 +58,7 @@ import { AdMobService } from './services/adMobService';
 import { pushService } from './services/pushService';
 import { sendNotification } from './services/notificationSender';
 
-const APP_VERSION = "6.2 (Stable)";
+const APP_VERSION = "6.2.6 (Stable)";
 
 export default function App() {
   // DEBUG MOUNT
@@ -93,13 +97,21 @@ export default function App() {
   const [incomingRide, setIncomingRide] = useState<Ride | null>(null);
   const [activeRide, setActiveRide] = useState<Ride | null>(null);
   const [isRideMapMinimized, setIsRideMapMinimized] = useState(false); // Controla se a tela de mapa está minimizada
-  const [bannerText, setBannerText] = useState('ENTRE E CONCORRA A PRÊMIOS TODA SEMANA! - PRÊMIOS CHEGOJÁ');
   const [appSettings, setAppSettingsState] = useState<AppSettings | null>(null);
 
   // REFS para evitar stale closures em subcrições de tempo real
   const activeRideRef = useRef<Ride | null>(null);
   const incomingRideRef = useRef<Ride | null>(null);
   const rejectedRidesRef = useRef<Set<string>>(new Set()); // IDs de corridas rejeitadas
+  // Última posição conhecida deste aparelho (para o motorista só receber
+  // corridas da Central perto dele, e não de outras cidades).
+  const myPosRef = useRef<{ lat: number; lng: number } | null>(null);
+  const isRideNearMe = (ride: { origin_lat?: number | null; origin_lng?: number | null }) => {
+    const me = myPosRef.current || (currentUser?.lat && currentUser?.lng ? { lat: currentUser.lat, lng: currentUser.lng } : null);
+    // Sem posição do motorista ou da corrida não dá para filtrar: mostra.
+    if (!me || ride.origin_lat == null || ride.origin_lng == null) return true;
+    return distanceKm(me.lat, me.lng, ride.origin_lat, ride.origin_lng) <= DISPATCH_RADIUS_KM;
+  };
   const isProcessingRideAction = useRef<boolean>(false); // Flag para prevenir múltiplas ações simultâneas
 
   // Sincronizar REFS com States e Monitorar Integridade
@@ -166,8 +178,8 @@ export default function App() {
           if (!ride && currentUser.role === UserRole.DRIVER && currentUser.is_approved) {
 
 
-            // Passar undefined para vehicleType para pegar qualquer um por enquanto (DEBUG)
-            ride = await fetchOpenBroadcastRide(undefined);
+            // Corrida da Central aberta, do tipo do veículo e perto do motorista.
+            ride = await fetchOpenBroadcastRide(currentUser.vehicle_type || undefined, isRideNearMe);
 
             if (ride) {
               console.log('[DEBUG] Broadcast ride found in init:', ride.id);
@@ -340,6 +352,13 @@ export default function App() {
           // EXCEÇÃO: Se for uma corrida direcionada (ride.driver_id === currentUser.id), permitir mesmo se o tipo for diferente (Admin Override)
           const isDirectedToMe = ride.driver_id === currentUser.id;
 
+          // Corrida da Central "para todos": só toca para quem está perto da
+          // partida (antes tocava em motoristas de qualquer cidade).
+          if (!isDirectedToMe && ride.is_broadcast && !isRideNearMe(ride)) {
+            console.log(`[Realtime] Corrida ${ride.id} ignorada (fora do raio de ${DISPATCH_RADIUS_KM} km)`);
+            return;
+          }
+
           if (!isDirectedToMe && ride.vehicle_type && currentUser.vehicle_type && ride.vehicle_type !== currentUser.vehicle_type) {
             console.log(`[Realtime] Corrida ignorada (Tipo incompatível: ${ride.vehicle_type} vs ${currentUser.vehicle_type})`);
             return;
@@ -478,23 +497,10 @@ export default function App() {
     };
   }, [currentUser?.id, currentUser?.role]); // Fix: Removed activeRideRef dependency to prevent reconnection gaps
 
-  // Watchdog do Sistema de Notificação Sequencial: se o motorista da vez (current_notified_driver_id)
-  // não responder dentro do timeout (ex: recebeu só a push e não abriu o app), alguém precisa
-  // detectar isso e chamar o próximo motorista da fila. checkNotificationTimeouts existia mas nunca
-  // era chamada em lugar nenhum - a corrida ficava presa esperando indefinidamente. Como qualquer
-  // usuário (cliente aguardando ou motorista navegando) pode ter o app aberto, rodamos aqui para
-  // qualquer papel: é uma query leve e idempotente (só age em corridas realmente expiradas).
-  useEffect(() => {
-    if (!currentUser) return;
-
-    const interval = setInterval(() => {
-      checkNotificationTimeouts().catch(err => {
-        console.error('[Watchdog] Erro ao checar timeouts de notificação:', err);
-      });
-    }, 10000);
-
-    return () => clearInterval(interval);
-  }, [currentUser?.id]);
+  // O rodízio de motoristas (timeout de quem não respondeu, próximo da fila,
+  // recomeçar o ciclo) roda no servidor: função chegoja.dispatch_pending_rides,
+  // agendada no pg_cron a cada 5 s. Antes isso rodava em todo celular aberto
+  // (inclusive de clientes, para corridas dos outros).
 
   const handleAcceptRide = async () => {
     if (!incomingRide || !currentUser) return;
@@ -662,14 +668,6 @@ export default function App() {
     };
     initAdMob();
 
-    const loadSettings = async () => {
-      const settings = await fetchAppSettings();
-      if (settings.marquee_text) {
-        setBannerText(settings.marquee_text);
-      }
-    };
-    loadSettings();
-
     // Remove Splash Screen
     const splash = document.getElementById('splash-screen');
     if (splash) {
@@ -687,15 +685,26 @@ export default function App() {
     if (savedUser) {
       try {
         const user = JSON.parse(savedUser);
+
+        // Cliente/motorista sem token de sessão (login feito antes desta versão)
+        // não conseguiria sacar, ganhar moedas nem comprar: pede login de novo.
+        if (user?.role !== UserRole.ADMIN && (!getSessionToken() || !isOwnSessionUser(user?.id))) {
+          console.warn("Sessão antiga sem token. Pedindo novo login.");
+          localStorage.removeItem('chegoja_user');
+          endSession();
+          return;
+        }
+
         console.log("Login automático via memória do aparelho:", user.username);
 
         // --- VERIFICAÇÃO DE BANCO NOVO ---
         // Se mudamos de banco, o ID no localStorage será inválido no novo banco.
         // Precisamos verificar se este perfil existe de fato.
         fetchUserProfile(user.id).then(dbProfile => {
-          if (!dbProfile) {
-            console.warn("Sessão antiga detectada ou perfil inexistente. Limpando localStorage.");
+          if (!dbProfile || (dbProfile.role as string) === 'deleted') {
+            console.warn("Sessão antiga, perfil inexistente ou conta excluída. Limpando localStorage.");
             localStorage.removeItem('chegoja_user');
+            endSession();
             setCurrentUser(null);
             return;
           }
@@ -1112,6 +1121,10 @@ export default function App() {
   useEffect(() => {
     if (!currentUser) return;
 
+    // Motorista no app nativo: o serviço em segundo plano (efeito abaixo)
+    // já envia a posição, inclusive com a tela desligada.
+    if (currentUser.role === UserRole.DRIVER && isNativeApp()) return;
+
     let watchId: number | null = null;
 
     if ('geolocation' in navigator) {
@@ -1119,6 +1132,7 @@ export default function App() {
       watchId = navigator.geolocation.watchPosition(
         (position) => {
           const { latitude, longitude } = position.coords;
+          myPosRef.current = { lat: latitude, lng: longitude };
           const now = Date.now();
 
           // Throttle: Só envia pro banco a cada 10 segundos
@@ -1143,7 +1157,35 @@ export default function App() {
         navigator.geolocation.clearWatch(watchId);
       }
     };
-  }, [currentUser?.id]);
+  }, [currentUser?.id, currentUser?.role]);
+
+  // 9b. Motorista online = rastreamento nativo em segundo plano, com aviso
+  // fixo "ChegoJá — você está online". Continua enviando a posição com a tela
+  // desligada ou com outro app aberto (sem isso o Android pausava o app e o
+  // motorista "sumia" do mapa e do envio de corridas). Desliga ao ficar
+  // offline, sair da conta ou fechar o app.
+  // "Online" = o botão do motorista (status available). Durante uma corrida o
+  // status vira busy, mas o rastreamento precisa continuar.
+  const hasOwnRide = !!activeRide && activeRide.driver_id === currentUser?.id
+    && !['finished', 'cancelled'].includes(activeRide.status);
+  const shouldTrackDriver = !!currentUser && currentUser.role === UserRole.DRIVER
+    && (currentUser.status === DriverStatus.AVAILABLE || hasOwnRide);
+  useEffect(() => {
+    if (!shouldTrackDriver || !isNativeApp()) {
+      stopDriverBackgroundTracking();
+      return;
+    }
+    const driverId = currentUser!.id;
+    let lastSent = 0;
+    startDriverBackgroundTracking((lat, lng) => {
+      myPosRef.current = { lat, lng };
+      const now = Date.now();
+      if (now - lastSent < 8000) return; // no máximo a cada ~8 s
+      lastSent = now;
+      sendDriverLocationNative(driverId, lat, lng);
+    });
+    return () => { stopDriverBackgroundTracking(); };
+  }, [currentUser?.id, shouldTrackDriver]);
 
   // --- Handlers ---
 
@@ -1231,12 +1273,30 @@ export default function App() {
 
   const handleLogout = () => {
     supabase.auth.signOut().catch(console.warn);
+    endSession();
     localStorage.removeItem('chegoja_user');
     setCurrentUser(null);
     setContactList([]);
     setMessages([]);
     setActiveContact(null);
   };
+
+  // Sessão vencida/inválida numa operação de carteira -> volta para o login.
+  // (Admin não usa essa sessão; ele entra pelo Supabase Auth.)
+  const handleLogoutRef = useRef(handleLogout);
+  handleLogoutRef.current = handleLogout;
+  useEffect(() => {
+    const onExpired = () => {
+      const saved = localStorage.getItem('chegoja_user');
+      let role: string | undefined;
+      try { role = saved ? JSON.parse(saved)?.role : undefined; } catch { /* ignora */ }
+      if (role === UserRole.ADMIN) return;
+      alert('Sua sessão expirou. Entre novamente no app.');
+      handleLogoutRef.current();
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
 
   const handleContactSelect = (contact: UserProfile) => {
     if (currentUser?.role === UserRole.ADMIN) return;
@@ -1388,7 +1448,6 @@ export default function App() {
   return (
     <div className="min-h-screen h-[100dvh] w-full flex flex-col overflow-hidden bg-app-bg relative">
       {/* AdMob Banner Removed */}
-      <MarqueeBanner text={bannerText} />
 
       <div className="flex-1 flex overflow-hidden relative">
         <InstallPrompt />
@@ -1447,10 +1506,10 @@ export default function App() {
                   // Finished -> Keep open to show Success Screen
                   // Se finalizar com cupom, creditar motorista
                   if (activeRide.coupon_id) {
+                    // Bônus de cupom é lançado pela central (ajuste manual no painel).
                     const discount = activeRide.discount_amount || 0;
                     if (discount > 0) {
-                      await updateDriverBalanceForCoupon(currentUser.id, discount, activeRide.id);
-                      alert(`Bônus de R$ ${discount.toFixed(2)} creditado em sua carteira!`);
+                      alert(`Corrida com cupom: o bônus de R$ ${discount.toFixed(2)} será lançado na sua carteira pela central.`);
                     }
                   }
                   // Update local state to show 'Success' UI in DriverRideScreen
@@ -1483,7 +1542,7 @@ export default function App() {
         {currentUser?.role === UserRole.DRIVER && !isPipActive && (
           <button
             onClick={handleEnterPip}
-            className="fixed top-[30%] right-4 z-[95] bg-indigo-600 hover:bg-indigo-500 text-white p-3 rounded-full shadow-2xl flex items-center justify-center active:scale-95"
+            className="fixed top-[30%] right-4 z-[30] bg-white text-indigo-600 border border-slate-200 p-3 rounded-full shadow-lg flex items-center justify-center active:scale-95"
           >
             <span className="material-icons text-xl">picture_in_picture_alt</span>
           </button>
@@ -1509,7 +1568,7 @@ export default function App() {
 
         {/* PLANS OVERLAY */}
         {showPlans && currentUser && (
-          <div className="absolute inset-0 z-[100] bg-black/90 animate-fade-in flex flex-col">
+          <div className="absolute inset-0 z-[100] bg-slate-50 animate-fade-in flex flex-col">
             <div className="flex-1 overflow-y-auto">
               <DriverSubscription currentUser={currentUser} onClose={() => setShowPlans(false)} />
             </div>

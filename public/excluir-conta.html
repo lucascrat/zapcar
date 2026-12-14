@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excluir conta e dados — ChegoJá (HL DEVELOPERS)</title>
+    <meta name="description" content="Como excluir a sua conta e os seus dados do aplicativo ChegoJá, desenvolvido por HL DEVELOPERS.">
+    <link rel="icon" href="/logo.png">
+    <style>
+        :root {
+            --brand: #95cc3f;
+            --brand-dark: #639122;
+            --ink: #18240a;
+            --text: #2b2b2b;
+            --muted: #667085;
+            --bg: #ffffff;
+            --card: #f8faf4;
+            --border: #e6eddb;
+            --warn-bg: #fff7e6;
+            --warn-border: #f5c26b;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: var(--text);
+            background: var(--bg);
+            line-height: 1.7;
+            -webkit-font-smoothing: antialiased;
+        }
+        header { background: var(--brand); color: var(--ink); padding: 40px 20px 48px; text-align: center; }
+        header img { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        header h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+        header .sub { font-size: 14px; font-weight: 600; opacity: 0.75; margin-top: 6px; }
+        main { max-width: 760px; margin: -24px auto 0; padding: 0 20px 64px; }
+        .card { background: var(--bg); border: 1px solid var(--border); border-radius: 20px; padding: 28px 24px; box-shadow: 0 8px 30px rgba(0,0,0,0.06); }
+        .updated { display: inline-block; background: var(--card); color: var(--brand-dark); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 6px 14px; border-radius: 999px; margin-bottom: 24px; }
+        h2 { font-size: 19px; font-weight: 800; color: var(--ink); margin: 32px 0 12px; padding-top: 8px; }
+        p { margin-bottom: 12px; }
+        ul { margin: 8px 0 16px 4px; padding-left: 20px; }
+        li { margin-bottom: 8px; }
+        strong { color: var(--ink); font-weight: 700; }
+        a { color: var(--brand-dark); font-weight: 600; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .intro { font-size: 16px; color: var(--muted); }
+        .steps { list-style: none; padding: 0; margin: 16px 0; counter-reset: passo; }
+        .steps li { counter-increment: passo; position: relative; padding: 14px 16px 14px 60px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 10px; }
+        .steps li::before { content: counter(passo); position: absolute; left: 16px; top: 14px; width: 30px; height: 30px; border-radius: 9px; background: var(--brand); color: var(--ink); font-weight: 800; display: flex; align-items: center; justify-content: center; }
+        .btn { display: inline-block; background: var(--ink); color: #fff; padding: 14px 22px; border-radius: 14px; font-weight: 800; margin: 8px 0 4px; }
+        .btn:hover { text-decoration: none; opacity: 0.9; }
+        table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 14px; }
+        th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+        th { background: var(--card); color: var(--ink); font-weight: 700; }
+        .warn { background: var(--warn-bg); border-left: 4px solid var(--warn-border); border-radius: 0 12px 12px 0; padding: 14px 18px; margin: 16px 0; font-size: 14px; }
+        .dev { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px; margin: 4px 0 8px; font-size: 15px; }
+        .dev h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--brand-dark); margin-bottom: 8px; }
+        .dev dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; }
+        .dev dt { color: var(--muted); font-weight: 600; }
+        .dev dd { color: var(--ink); font-weight: 700; word-break: break-word; }
+        .btns { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 4px; }
+        .btn-wa { display: inline-flex; align-items: center; gap: 8px; background: #25D366; color: #fff; padding: 14px 22px; border-radius: 14px; font-weight: 800; }
+        .btn-wa:hover { text-decoration: none; opacity: 0.9; }
+        .btn-wa svg { width: 20px; height: 20px; fill: #fff; }
+        footer { text-align: center; padding: 32px 20px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--border); margin-top: 8px; }
+        @media (max-width: 600px) { header h1 { font-size: 24px; } .card { padding: 22px 18px; } h2 { font-size: 17px; } }
+    </style>
+</head>
+<body>
+    <header>
+        <img src="/logo.png" alt="ChegoJá">
+        <h1>Excluir conta e dados</h1>
+        <div class="sub">Aplicativo ChegoJá — desenvolvido por HL DEVELOPERS</div>
+    </header>
+
+    <main>
+        <div class="card">
+            <span class="updated">Última atualização: 13 de dezembro de 2026</span>
+
+            <p class="intro">
+                Esta página explica como excluir a sua conta do aplicativo <strong>ChegoJá</strong>, desenvolvido e
+                mantido por <strong>HL DEVELOPERS</strong> (passageiros, clientes de entrega e motoristas parceiros),
+                quais dados são apagados e quais precisamos guardar por mais tempo por obrigação legal.
+            </p>
+
+            <div class="dev">
+                <h3>Responsável pelo aplicativo</h3>
+                <dl>
+                    <dt>Aplicativo</dt><dd>ChegoJá — Mobilidade Urbana</dd>
+                    <dt>Desenvolvedor</dt><dd>HL DEVELOPERS</dd>
+                    <dt>Responsável</dt><dd>Lucas Rafael de Sousa Holanda</dd>
+                    <dt>E-mail</dt><dd><a href="mailto:contato@chegoja.app">contato@chegoja.app</a></dd>
+                    <dt>Telefone / WhatsApp</dt><dd><a href="tel:+5588993759083">+55 (88) 99375-9083</a></dd>
+                    <dt>Site</dt><dd><a href="https://chegoja.app">chegoja.app</a></dd>
+                </dl>
+                <div class="btns">
+                    <a class="btn-wa" href="https://wa.me/5588993759083?text=Ol%C3%A1%21%20Quero%20excluir%20minha%20conta%20do%20app%20ChegoJ%C3%A1.%20Nome%3A%20%20Telefone%20cadastrado%3A%20" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.2z"/></svg> Falar no WhatsApp</a>
+                </div>
+            </div>
+
+            <h2>Excluir pelo próprio app (na hora)</h2>
+            <ol class="steps">
+                <li><strong>Abra o ChegoJá</strong> e entre na sua conta.</li>
+                <li>
+                    Abra o menu. <strong>Passageiros:</strong> toque na sua foto ("Olá, seu nome") no topo da tela; o botão
+                    fica no fim do menu, abaixo de <strong>Sair</strong>. <strong>Motoristas:</strong> toque no ☰ no topo
+                    da tela; o botão fica abaixo de <strong>Sair da conta</strong>.
+                </li>
+                <li>Toque em <strong>Excluir minha conta</strong> e leia o que será apagado.</li>
+                <li>Digite <strong>EXCLUIR</strong> e toque em <strong>Excluir conta</strong>. A exclusão é feita na hora e você sai do app.</li>
+            </ol>
+
+            <h2>Sem acesso ao app? Peça pelo WhatsApp ou e-mail</h2>
+            <p>
+                Se você desinstalou o app ou não consegue entrar, fale com a HL DEVELOPERS pelo WhatsApp <a href="tel:+5588993759083">+55 (88) 99375-9083</a> ou envie um e-mail para
+                <a href="mailto:contato@chegoja.app?subject=Excluir%20minha%20conta%20ChegoJ%C3%A1&amp;body=Quero%20excluir%20minha%20conta%20do%20ChegoJ%C3%A1.%0A%0ANome%3A%20%0ATelefone%20cadastrado%3A%20%0ASou%3A%20passageiro%20%2F%20motorista">contato@chegoja.app</a> com o assunto <strong>"Excluir minha conta"</strong>,
+                informando o seu nome, o <strong>telefone cadastrado</strong> e se você é passageiro ou motorista.
+                Vamos confirmar pelo WhatsApp do telefone cadastrado que o pedido é seu e excluir a conta em até
+                <strong>30 dias</strong>, avisando quando terminar.
+            </p>
+            <div class="btns">
+                <a class="btn-wa" href="https://wa.me/5588993759083?text=Ol%C3%A1%21%20Quero%20excluir%20minha%20conta%20do%20app%20ChegoJ%C3%A1.%20Nome%3A%20%20Telefone%20cadastrado%3A%20" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.2z"/></svg> Pedir exclusão pelo WhatsApp</a>
+                <a class="btn" href="mailto:contato@chegoja.app?subject=Excluir%20minha%20conta%20ChegoJ%C3%A1&amp;body=Quero%20excluir%20minha%20conta%20do%20ChegoJ%C3%A1.%0A%0ANome%3A%20%0ATelefone%20cadastrado%3A%20%0ASou%3A%20passageiro%20%2F%20motorista">Pedir exclusão por e-mail</a>
+            </div>
+
+            <div class="warn">
+                <strong>Motoristas:</strong> saque o saldo da sua carteira antes de excluir a conta. Com saldo, saque pendente ou
+                corrida em andamento, o app pede para resolver isso primeiro.
+                Moedas, cupons e prêmios não usados são perdidos com a exclusão.
+            </div>
+
+            <h2>Dados que são excluídos</h2>
+            <ul>
+                <li>Nome, telefone, WhatsApp, e-mail e senha;</li>
+                <li>Foto de perfil;</li>
+                <li>CPF, endereço e chave PIX;</li>
+                <li>Localização (GPS) e endereços salvos;</li>
+                <li>Mensagens do chat e do suporte;</li>
+                <li>Dados do veículo e documentos enviados (CNH e comprovante de endereço), no caso de motoristas;</li>
+                <li>Tokens de notificação, cartelas de bingo, moedas e cupons.</li>
+            </ul>
+
+            <h2>Dados que são mantidos e por quanto tempo</h2>
+            <p>Alguns registros precisam ser guardados por lei. Eles ficam separados do seu cadastro e não são usados para nenhuma outra finalidade:</p>
+            <table>
+                <tr><th>Dado</th><th>Por quanto tempo</th><th>Motivo</th></tr>
+                <tr><td><strong>Pagamentos, saques e transações da carteira</strong> (valor, data e CPF de quem pagou ou recebeu)</td><td>5 anos</td><td>Obrigações fiscais e contábeis</td></tr>
+                <tr><td><strong>Histórico das corridas</strong> (data, valor e trajeto), sem nome nem telefone</td><td>5 anos</td><td>Obrigações fiscais, defesa em processos e segurança</td></tr>
+                <tr><td><strong>Registros de acesso ao app</strong> (data, hora e endereço IP)</td><td>6 meses</td><td>Marco Civil da Internet (Lei 12.965/2014, art. 15)</td></tr>
+            </table>
+            <p>Depois desses prazos, esses registros também são apagados. Cópias de segurança (backups) são substituídas automaticamente em até 90 dias.</p>
+
+            <h2>Dúvidas</h2>
+            <p>
+                Fale com a HL DEVELOPERS pelo e-mail <a href="mailto:contato@chegoja.app">contato@chegoja.app</a> ou pelo
+                WhatsApp <a href="https://wa.me/5588993759083?text=Ol%C3%A1%21%20Quero%20excluir%20minha%20conta%20do%20app%20ChegoJ%C3%A1.%20Nome%3A%20%20Telefone%20cadastrado%3A%20" target="_blank" rel="noopener">+55 (88) 99375-9083</a>. Veja também a nossa
+                <a href="/privacy">Política de Privacidade</a>.
+            </p>
+        </div>
+    </main>
+
+    <footer>
+        &copy; 2026 ChegoJá — desenvolvido por HL DEVELOPERS (Lucas Rafael de Sousa Holanda). Todos os direitos reservados.<br>
+        <a href="/">Voltar ao aplicativo</a>
+    </footer>
+</body>
+</html>

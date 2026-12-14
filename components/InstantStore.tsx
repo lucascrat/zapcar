@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { brl } from '../utils/format';
 import { UserProfile, StoreProduct, PixPaymentResponse, PayerFormData, CardFormData } from '../types';
 import { fetchStoreProducts, purchaseStoreProduct, updateUserProfile, fetchUserProfile } from '../services/supabaseClient';
 import { createProductPixPayment, createProductCardPayment, getPaymentStatus, checkPaymentByReference } from '../services/paymentService';
@@ -379,7 +380,7 @@ export const InstantStore: React.FC<InstantStoreProps> = ({ currentUser, onClose
                                         >
                                             <div className="flex items-center gap-1">
                                                 <span className="material-icons text-base text-whatsapp-green">payments</span>
-                                                <span className="font-black text-lg">R$ {product.price_brl.toFixed(2)}</span>
+                                                <span className="font-black text-lg">R$ {brl(product.price_brl)}</span>
                                             </div>
                                             <span className="text-[9px] font-black uppercase tracking-widest opacity-50">Comprar Agora</span>
                                         </button>
@@ -425,7 +426,7 @@ export const InstantStore: React.FC<InstantStoreProps> = ({ currentUser, onClose
                                 <img src={selectedProduct.image_url} className="w-16 h-16 rounded-xl object-cover shadow-sm" alt={selectedProduct.name} />
                                 <div className="flex-1">
                                     <h4 className="font-bold text-sm leading-tight text-gray-800">{selectedProduct.name}</h4>
-                                    <p className="text-accent-600 font-black text-lg">R$ {selectedProduct.price_brl.toFixed(2)}</p>
+                                    <p className="text-accent-600 font-black text-lg">R$ {brl(selectedProduct.price_brl)}</p>
                                 </div>
                             </div>
 

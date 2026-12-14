@@ -1,8 +1,17 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SCHEMA } from '../constants';
-import { Message, UserProfile, UserRole, DriverStatus, AppSettings, BingoSettings, BingoCard, BingoRankingUser, BroadcastMessage, DriverPlan, Ride, Banner, Coupon, StoreProduct, WalletTransaction, StoreOrder, AppPaymentRequest, RewardTier, RewardsConfig, DriverRankingEntry, ChatContact, VehicleCategory } from '../types';
+import { Message, UserProfile, UserRole, DriverStatus, AppSettings, BingoSettings, BingoCard, BingoRankingUser, BroadcastMessage, DriverPlan, Ride, Banner, Coupon, StoreProduct, WalletTransaction, StoreOrder, AppPaymentRequest, RewardTier, RewardsConfig, DriverRankingEntry, ChatContact, VehicleCategory, CityPricing } from '../types';
 import { hashPassword } from '../utils/passwordHash';
+import { sendNotification } from './notificationSender';
 
+// ATENÇÃO AO ADICIONAR COLUNA AQUI: `chegoja.profiles` tem GRANT por COLUNA, não
+// por tabela (consequência do lockdown de `password`). Coluna nova NÃO herda os
+// grants, então entrar aqui sem o
+//   grant select (nova_coluna) on chegoja.profiles to anon, authenticated;
+// derruba TODA leitura de perfil do app com "permission denied for table
+// profiles" - o PostgREST recusa a query inteira, não só a coluna. Rode o grant
+// ANTES de subir o front. (Aconteceu com full_name em 2026-08-28.)
+//
 // Colunas de `profiles` seguras para devolver ao cliente depois de um INSERT/UPDATE.
 // Não inclui `password`: desde a migration 20260819_login_rpc_and_password_lockdown.sql,
 // a role `anon` não tem mais SELECT nessa coluna (só a RPC verify_login lê). Um
@@ -10,7 +19,7 @@ import { hashPassword } from '../utils/passwordHash';
 // INSERT/UPDATE no PostgREST) e falha com "permission denied" se password entrar
 // nessa lista - por isso todo insert/update em `profiles` que precisa da linha de
 // volta usa esta constante em vez de `.select()`.
-export const PROFILE_SAFE_COLUMNS = 'id, username, phone, role, status, is_approved, subscription_expires_at, avatar_url, vehicle_model, vehicle_plate, vehicle_color, vehicle_type, lat, lng, location_updated_at, wallet_coins, financial_balance, pix_key, whatsapp, cpf, address_street, address_number, address_neighborhood, address_city, address_zip, email, is_pip_active, unread_count, created_at, updated_at, doc_cnh_url, doc_address_proof_url, work_city';
+export const PROFILE_SAFE_COLUMNS = 'id, username, full_name, phone, role, status, is_approved, subscription_expires_at, avatar_url, vehicle_model, vehicle_plate, vehicle_color, vehicle_type, lat, lng, location_updated_at, wallet_coins, financial_balance, pix_key, whatsapp, cpf, address_street, address_number, address_neighborhood, address_city, address_zip, email, is_pip_active, unread_count, created_at, updated_at, doc_cnh_url, doc_address_proof_url, work_city';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   db: {
@@ -22,6 +31,104 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 if ((import.meta as any).env?.DEV) {
   console.log('[Supabase] Inicializado com schema configurado');
 }
+
+// --- SESSÃO DO CLIENTE/MOTORISTA ---
+// Cliente e motorista não têm login no Supabase Auth (todos chegam ao banco como
+// `anon`). No login/cadastro o banco entrega um token de sessão aleatório e toda
+// operação de dinheiro (saque, moedas, loja, plano, pagar com moedas, bônus) é uma
+// RPC que recebe esse token - o banco descobre o usuário por ele, nunca pelo id
+// enviado pelo app. Ver supabase/migrations/20261213_sessao_e_carteira.sql.
+const SESSION_KEY = 'chegoja_session';
+const SESSION_USER_KEY = 'chegoja_session_user';
+export const SESSION_EXPIRED_EVENT = 'chegoja:session-expired';
+
+export const getSessionToken = (): string | null => {
+  try { return localStorage.getItem(SESSION_KEY); } catch { return null; }
+};
+
+const setSessionToken = (token: string | null | undefined, userId?: string) => {
+  try {
+    if (token) {
+      localStorage.setItem(SESSION_KEY, token);
+      if (userId) localStorage.setItem(SESSION_USER_KEY, userId);
+    } else {
+      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_USER_KEY);
+    }
+  } catch { /* storage indisponível */ }
+};
+
+/** A sessão salva no aparelho pertence a este usuário? */
+export const isOwnSessionUser = (userId: string): boolean => {
+  try { return localStorage.getItem(SESSION_USER_KEY) === userId; } catch { return false; }
+};
+
+/** Separa o token de sessão do perfil devolvido pelas RPCs de login/cadastro. */
+const takeSession = (data: any): UserProfile | null => {
+  if (!data || typeof data !== 'object') return null;
+  const { session_token, ...profile } = data;
+  setSessionToken(session_token, profile.id);
+  return profile as UserProfile;
+};
+
+/** Encerra a sessão no banco e no aparelho (logout). */
+export const endSession = async (): Promise<void> => {
+  const token = getSessionToken();
+  setSessionToken(null);
+  if (token) {
+    await supabase.rpc('end_session', { p_session: token }).then(() => {}, () => {});
+  }
+};
+
+/**
+ * Exclui a conta da pessoa logada (exigência do Google Play). O banco recusa
+ * com corrida em andamento, saque pendente ou saldo; apaga os dados pessoais e
+ * mantém só os registros que a lei exige. Ver 20261216_excluir_conta.sql.
+ */
+export const deleteMyAccount = async (confirmWord: string): Promise<{ success: boolean; message: string }> => {
+  try {
+    const data = await rpcWithSession<{ ok?: boolean; message?: string }>('delete_my_account_session', { p_confirm: confirmWord });
+    if (!data?.ok) return { success: false, message: data?.message || 'Não foi possível excluir a conta.' };
+    setSessionToken(null);
+    return { success: true, message: 'Sua conta foi excluída.' };
+  } catch (e: any) {
+    return { success: false, message: e?.message || 'Não foi possível excluir a conta. Tente de novo.' };
+  }
+};
+
+export class SessionExpiredError extends Error {
+  constructor(message = 'Sua sessão expirou. Entre novamente no app.') {
+    super(message);
+    this.name = 'SessionExpiredError';
+  }
+}
+
+/**
+ * Chama uma RPC que exige sessão. Sem token, ou com token vencido (erro 28000
+ * do banco), avisa o App (evento SESSION_EXPIRED_EVENT, que faz logout) e lança
+ * SessionExpiredError.
+ */
+const rpcWithSession = async <T = any>(fn: string, params: Record<string, any> = {}): Promise<T> => {
+  const token = getSessionToken();
+  if (!token) {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    throw new SessionExpiredError();
+  }
+  const { data, error } = await supabase.rpc(fn, { p_session: token, ...params });
+  if (error) {
+    if ((error as any).code === '28000') {
+      setSessionToken(null);
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+      throw new SessionExpiredError(error.message);
+    }
+    handleDbError(error, fn);
+    throw new Error(error.message || 'Erro ao falar com o servidor.');
+  }
+  return data as T;
+};
+
+const errorMessage = (e: any, fallback: string) =>
+  (e && typeof e.message === 'string' && e.message) ? e.message : fallback;
 
 // Helper for UUID compatibility (used for Optimistic UI in ChatWindow)
 export const generateUUID = () => {
@@ -289,9 +396,34 @@ export const updateUserProfile = async (
   userId: string,
   profileData: Partial<UserProfile>
 ): Promise<boolean> => {
+  // pix_key, cpf, full_name e whatsapp do próprio usuário vão pela RPC com
+  // sessão: o banco bloqueia troca direta de chave PIX/CPF (senão qualquer um
+  // trocaria a chave de saque de outro motorista). O admin (sem sessão de
+  // cliente, autenticado no Supabase) continua gravando direto.
+  const { pix_key, cpf, ...rest } = profileData as any;
+  const touchesPayout = pix_key !== undefined || cpf !== undefined;
+  const ownSession = touchesPayout && !!getSessionToken() && isOwnSessionUser(userId);
+
+  if (ownSession) {
+    try {
+      await rpcWithSession('update_payout_info', {
+        p_pix_key: pix_key ?? null,
+        p_cpf: cpf ?? null,
+        p_full_name: rest.full_name ?? null,
+        p_whatsapp: rest.whatsapp ?? null,
+      });
+    } catch (e) {
+      console.error('[updateUserProfile] update_payout_info falhou:', e);
+      return false;
+    }
+    delete rest.full_name;
+    delete rest.whatsapp;
+    if (Object.keys(rest).length === 0) return true;
+  }
+
   const { error } = await supabase
     .from('profiles')
-    .update(profileData)
+    .update(ownSession ? rest : profileData)
     .eq('id', userId);
 
   if (error) {
@@ -445,6 +577,8 @@ export const sendMessage = async (message: Partial<Message>) => {
     .single();
 
   if (error) {
+    // Mesma mensagem já gravada (reenvio depois de uma resposta perdida): ok.
+    if ((error as any).code === '23505') return message as Message;
     handleDbError(error, "sendMessage");
     return null;
   }
@@ -925,34 +1059,60 @@ export const uploadFile = async (file: Blob, folder: 'audio' | 'images' | 'attac
   }
 };
 
+let chatSubSeq = 0;
+
+/**
+ * Escuta as mensagens do usuário em tempo real.
+ *
+ * Cada chamada abre o SEU canal (nome único). Antes todas usavam
+ * `chat_updates:<id>`: o realtime-js devolve o canal já existente quando o nome
+ * se repete, então a 2ª tela não recebia nada e, ao fechar, derrubava o canal
+ * das outras - as mensagens só apareciam atualizando a página.
+ * Se a conexão cair (internet oscilando, app em segundo plano), reabre sozinho.
+ */
 export const subscribeToMessages = (
   userId: string,
   onMessage: (msg: Message) => void
-) => {
-  // Usamos um canal único por usuário para evitar conflitos de broadcast
-  return supabase
-    .channel(`chat_updates:${userId}`)
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: SUPABASE_SCHEMA,
-        table: 'messages'
-      },
-      (payload) => {
-        const msg = (payload.new || payload.old) as Message;
-        if (!msg) return;
+): { unsubscribe: () => void } => {
+  let channel: ReturnType<typeof supabase.channel> | null = null;
+  let closed = false;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-        // Filtro manual no cliente: Garante que a mensagem pertence a este usuário
-        // Isso é mais robusto que o filtro do Postgres em alguns ambientes.
-        if (msg.sender_id === userId || msg.receiver_id === userId) {
-          onMessage(msg);
+  const handle = (payload: any) => {
+    const msg = (payload.new && Object.keys(payload.new).length ? payload.new : payload.old) as Message;
+    if (!msg) return;
+    if (msg.sender_id === userId || msg.receiver_id === userId) onMessage(msg);
+  };
+
+  const open = () => {
+    if (closed) return;
+    const ch = supabase.channel(`chat:${userId}:${++chatSubSeq}`);
+    channel = ch;
+    ch
+      .on('postgres_changes', { event: '*', schema: SUPABASE_SCHEMA, table: 'messages', filter: `receiver_id=eq.${userId}` }, handle)
+      .on('postgres_changes', { event: '*', schema: SUPABASE_SCHEMA, table: 'messages', filter: `sender_id=eq.${userId}` }, handle)
+      .subscribe((status) => {
+        if (closed || channel !== ch) return;
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          console.warn(`[Chat] Conexão do chat caiu (${status}). Reconectando...`);
+          channel = null;
+          supabase.removeChannel(ch);
+          if (retryTimer) clearTimeout(retryTimer);
+          retryTimer = setTimeout(open, 3000);
         }
-      }
-    )
-    .subscribe((status) => {
-      console.log(`[ChatSub:${userId}] Status:`, status);
-    });
+      });
+  };
+
+  open();
+
+  return {
+    unsubscribe: () => {
+      closed = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (channel) supabase.removeChannel(channel);
+      channel = null;
+    },
+  };
 };
 
 export const markMessagesAsRead = async (userId: string, senderId: string): Promise<boolean> => {
@@ -1054,41 +1214,32 @@ export const fetchUnreadSupportCount = async (adminId: string): Promise<number> 
 
 // --- AUTH FUNCTIONS ---
 
+/**
+ * Entrada do cliente (nome + telefone). Telefone já cadastrado como cliente
+ * entra na mesma conta; telefone de motorista/admin é recusado - antes, o
+ * cadastro de cliente devolvia QUALQUER perfil com aquele telefone, o que
+ * deixava entrar na conta de um motorista sem a senha dele.
+ * Lança Error com a mensagem do servidor (o LoginFlow mostra no alerta).
+ */
 export const registerClientWithPhoto = async (username: string, phone: string, avatarFile?: File): Promise<UserProfile | null> => {
-  try {
-    let finalUrl = null;
-    if (avatarFile) {
-      finalUrl = await uploadFile(avatarFile, 'images');
-    }
-
-    // Check if exists
-    const { data: existing } = await supabase.from('profiles').select(PROFILE_SAFE_COLUMNS).eq('phone', phone).maybeSingle();
-    if (existing) {
-      // Auto login
-      return existing as UserProfile;
-    }
-
-    const { data, error } = await supabase
-      .from('profiles')
-      .insert([{
-        username,
-        phone,
-        role: UserRole.CLIENT,
-        status: DriverStatus.AVAILABLE,
-        avatar_url: finalUrl || `https://ui-avatars.com/api/?name=${username}`
-      }])
-      .select(PROFILE_SAFE_COLUMNS)
-      .single();
-
-    if (error) {
-      handleDbError(error, "registerClientWithPhoto");
-      return null;
-    }
-    return data as UserProfile;
-  } catch (e) {
-    handleDbError(e, "registerClientWithPhoto_EXCEPTION");
-    return null;
+  let finalUrl: string | null = null;
+  if (avatarFile) {
+    finalUrl = await uploadFile(avatarFile, 'images');
   }
+
+  const { data, error } = await supabase.rpc('client_enter', {
+    p_username: username,
+    p_phone: phone,
+    p_avatar_url: finalUrl,
+  });
+
+  if (error) {
+    throw new Error(handleDbError(error, "registerClientWithPhoto"));
+  }
+  if (data?.error) {
+    throw new Error(data.error);
+  }
+  return takeSession(data);
 };
 
 export const registerDriver = async (
@@ -1115,7 +1266,6 @@ export const registerDriver = async (
     if (!password || password.trim().length < 4) {
       throw new Error("Senha muito curta.");
     }
-    const hashedPassword = await hashPassword(password);
 
     // Sobe a foto de rosto e os documentos ANTES de chamar a RPC - antes disso,
     // o upload só acontecia no fallback (quando a RPC falhava), então no
@@ -1134,70 +1284,40 @@ export const registerDriver = async (
       doc_address_proof_url = await uploadFile(docs.addressProofFile, 'attachments');
     }
 
+    // A senha vai em texto (como no login, por HTTPS): o banco grava o hash.
+    // Antes o app mandava o hash sha256$ pronto e o banco fazia bcrypt desse
+    // hash, que nunca batia com a senha digitada no login seguinte.
+    // Sem fallback de INSERT direto/"telefone já existe": aquele caminho
+    // devolvia a conta de outra pessoa que tivesse o mesmo telefone.
+    // Nada pode ir como undefined: o campo some do pedido e o banco não acha a função.
     const { data: rpcData, error: rpcError } = await supabase
-      .rpc('register_driver', {
+      .rpc('register_driver_session', {
         p_username: finalUsername,
-        p_password: hashedPassword,
-        p_vehicle_type: vehicleType,
-        p_vehicle_model: vehicleModel,
-        p_vehicle_plate: vehiclePlate,
-        p_vehicle_color: vehicleColor,
-        p_phone: cleanPhone,
+        p_password: password,
+        p_vehicle_type: vehicleType || 'car',
+        p_vehicle_model: vehicleModel || null,
+        p_vehicle_plate: vehiclePlate || null,
+        p_vehicle_color: vehicleColor || null,
+        p_phone: cleanPhone || null,
         p_avatar_url: avatar_url,
         p_doc_cnh_url: doc_cnh_url,
         p_doc_address_proof_url: doc_address_proof_url,
         p_work_city: docs?.workCity || null
       });
-    if (rpcData && !rpcError) {
-      return rpcData as unknown as UserProfile;
-    }
-    // Check if phone already exists
-    if (cleanPhone) {
-      const { data: existing } = await supabase
-        .from('profiles')
-        .select(PROFILE_SAFE_COLUMNS)
-        .eq('phone', cleanPhone)
-        .maybeSingle();
 
-      if (existing) {
-        // If it's a driver and we are trying to register, it should probably be a login instead
-        // but we return the existing user as requested: "se tiver usuario e telefone entrara com ele"
-        return existing as UserProfile;
-      }
+    if (rpcError) {
+      handleDbError(rpcError, "registerDriver");
+      // P0001 = recusa escrita pelo banco (nome repetido, senha curta): mostra como está.
+      throw new Error((rpcError as any).code === 'P0001'
+        ? rpcError.message
+        : 'Não foi possível concluir o cadastro. Verifique sua internet e tente de novo.');
     }
-
-    const { data, error } = await supabase
-      .from('profiles')
-      .insert([{
-        username: finalUsername,
-        password: hashedPassword,
-        phone: cleanPhone,
-        role: UserRole.DRIVER,
-        status: DriverStatus.OFFLINE,
-        is_approved: false, // Default pending
-        vehicle_type: vehicleType,
-        vehicle_model: vehicleModel,
-        vehicle_plate: vehiclePlate,
-        vehicle_color: vehicleColor,
-        avatar_url: avatar_url || `https://ui-avatars.com/api/?name=${username}`,
-        doc_cnh_url,
-        doc_address_proof_url,
-        work_city: docs?.workCity || null
-      }])
-      .select(PROFILE_SAFE_COLUMNS)
-      .single();
-
-    if (error) {
-      handleDbError(error, "registerDriver");
-      return null;
-    }
-    return data as UserProfile;
+    return takeSession(rpcData);
   } catch (e) {
     handleDbError(e, "registerDriver_EXCEPTION");
-    return null;
+    throw e;
   }
 };
-
 export const loginUser = async (identifier: string, password?: string, role?: UserRole): Promise<UserProfile | null> => {
   try {
     // A verificação de senha roda inteira dentro do banco (RPC SECURITY DEFINER
@@ -1210,7 +1330,8 @@ export const loginUser = async (identifier: string, password?: string, role?: Us
     // De brinde, a RPC também valida senhas em formato bcrypt legado (via
     // pgcrypto), que verifyPassword() não reconhecia - eram ~12 contas que não
     // conseguiam mais logar de jeito nenhum antes desta correção.
-    const { data, error } = await supabase.rpc('verify_login', {
+    // login_session = verify_login + token de sessão para as RPCs de carteira.
+    const { data, error } = await supabase.rpc('login_session', {
       p_identifier: identifier,
       p_password: password ?? null,
       p_role: role ?? null
@@ -1227,7 +1348,7 @@ export const loginUser = async (identifier: string, password?: string, role?: Us
       return null;
     }
 
-    return data as UserProfile;
+    return takeSession(data);
   } catch (e) {
     handleDbError(e, "loginUser_EXCEPTION");
     return null;
@@ -1677,7 +1798,7 @@ export const fetchActiveRide = async (userId: string, role: 'client' | 'driver')
   const field = role === 'client' ? 'client_id' : 'driver_id';
   let query = supabase
     .from('rides')
-    .select('*, driver:driver_id(*), client:client_id(*)')
+    .select(`*, driver:driver_id(${PROFILE_SAFE_COLUMNS}), client:client_id(${PROFILE_SAFE_COLUMNS})`)
     .eq(field, userId)
     .not('status', 'in', '("finished","cancelled")')
     .order('created_at', { ascending: false })
@@ -1700,33 +1821,29 @@ export const fetchActiveRide = async (userId: string, role: 'client' | 'driver')
   return data as Ride;
 };
 
-export const fetchOpenBroadcastRide = async (vehicleType?: string): Promise<Ride | null> => {
+// Corrida da Central aberta para todos. `accept` filtra (ex.: só as perto do
+// motorista); olha as 20 mais recentes para não perder uma próxima atrás de
+// uma de outra cidade.
+export const fetchOpenBroadcastRide = async (vehicleType?: string, accept?: (r: Ride) => boolean): Promise<Ride | null> => {
   let query = supabase
     .from('rides')
-    .select('*, driver:driver_id(*), client:client_id(*)')
+    .select(`*, driver:driver_id(${PROFILE_SAFE_COLUMNS}), client:client_id(${PROFILE_SAFE_COLUMNS})`)
     .is('driver_id', null)
     .eq('status', 'searching')
     .eq('is_broadcast', true);
 
-  if (vehicleType) {
-    console.log(`[fetchOpenBroadcastRide] Filtrando por veículo: ${vehicleType}`);
-    query = query.eq('vehicle_type', vehicleType);
-  } else {
-    console.log(`[fetchOpenBroadcastRide] Sem filtro de veículo aplicado.`);
-  }
+  if (vehicleType) query = query.eq('vehicle_type', vehicleType);
 
   const { data, error } = await query
     .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  console.log(`[fetchOpenBroadcastRide] Resultado:`, data ? data.id : 'null', error);
+    .limit(20);
 
   if (error) {
     handleDbError(error, "fetchOpenBroadcastRide");
     return null;
   }
-  return data as Ride;
+  const rides = (data || []) as Ride[];
+  return (accept ? rides.find(accept) : rides[0]) || null;
 };
 
 export const fetchDriverHistory = async (driverId: string, startDate: Date, endDate: Date): Promise<Ride[]> => {
@@ -1837,8 +1954,8 @@ export const fetchDashboardMetrics = async () => {
     today.setHours(0, 0, 0, 0);
 
     const promises = [
-      supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'driver'),
-      supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'client'),
+      supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'driver'),
+      supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'client'),
       // Conta apenas corridas FINALIZADAS hoje (exclui canceladas e em andamento)
       supabase.from('rides').select('*', { count: 'exact', head: true }).eq('status', 'finished').gte('created_at', today.toISOString()),
       supabase.from('rides').select('final_price').eq('status', 'finished').gte('created_at', today.toISOString())
@@ -1908,7 +2025,7 @@ export const fetchRideHeatmapData = async (vehicleType?: 'car' | 'motorcycle'): 
 export const fetchRideById = async (rideId: string): Promise<Ride | null> => {
   const { data, error } = await supabase
     .from('rides')
-    .select('*, driver:driver_id(*), client:client_id(*)')
+    .select(`*, driver:driver_id(${PROFILE_SAFE_COLUMNS}), client:client_id(${PROFILE_SAFE_COLUMNS})`)
     .eq('id', rideId)
     .single();
 
@@ -2010,93 +2127,152 @@ export const sendBroadcast = async (title: string, message: string, targetRole: 
  * CARTEIRA E LOJA (WALLETS & STORE)
  */
 
-export const fetchWalletTransactions = async (userId: string): Promise<WalletTransaction[]> => {
-  const { data, error } = await supabase
-    .from('wallet_transactions')
-    .select('*')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    handleDbError(error, "fetchWalletTransactions");
+/** Histórico da carteira do usuário logado (pela sessão; o userId é ignorado). */
+export const fetchWalletTransactions = async (_userId?: string): Promise<WalletTransaction[]> => {
+  try {
+    const data = await rpcWithSession<WalletTransaction[]>('my_wallet_transactions', { p_limit: 200 });
+    return data || [];
+  } catch {
     return [];
   }
-  return (data || []) as WalletTransaction[];
 };
 
 // --- PAGAMENTOS E SAQUES ---
 
+/**
+ * Dispara o Pix Envio automático de um saque já criado (chamado logo após
+ * request_payout devolver auto_eligible=true). Toda a validação de teto/limite
+ * é refeita no servidor (Edge Function) - aqui é só o gatilho.
+ */
+export const triggerAutoPayout = async (
+  requestId: string
+): Promise<{ status: string; e2eId?: string; message?: string; error?: string }> => {
+  try {
+    const { data, error } = await supabase.functions.invoke('efi-payment', {
+      body: { action: 'payout', requestId },
+    });
+    if (error) return { status: 'pending', error: error.message };
+    return data || { status: 'pending' };
+  } catch (e: any) {
+    console.error('[triggerAutoPayout] erro:', e);
+    return { status: 'pending', error: e?.message || String(e) };
+  }
+};
+
+/**
+ * Admin paga um saque na fila via PIX na hora (1 clique no Financeiro).
+ * Ignora o teto automático - exige JWT de admin, validado na Edge Function.
+ */
+export const adminForcePayout = async (
+  requestId: string
+): Promise<{ ok: boolean; status?: string; message?: string }> => {
+  try {
+    const { data, error } = await supabase.functions.invoke('efi-payment', {
+      body: { action: 'payout', requestId, adminForced: true },
+    });
+    if (error) return { ok: false, message: error.message };
+    const status = data?.status;
+    return {
+      ok: status === 'paid' || status === 'processing',
+      status,
+      message: data?.message || data?.error,
+    };
+  } catch (e: any) {
+    return { ok: false, message: e?.message || String(e) };
+  }
+};
+
+/**
+ * Saldo da conta Efí. É de lá que o PIX de saque sai - conta sem saldo faz o
+ * envio ser aceito e depois voltar como NAO_REALIZADO, que é confuso de
+ * diagnosticar sem ver este número. Exige admin (validado na Edge Function).
+ */
+export const fetchEfiBalance = async (): Promise<{ total?: number; blocked?: number; error?: string }> => {
+  try {
+    const { data, error } = await supabase.functions.invoke('efi-payment', {
+      body: { action: 'efi_balance' },
+    });
+    if (error) return { error: error.message };
+    const s = data?.saldo || {};
+    return {
+      total: Number(s.saldo ?? s.total ?? 0),
+      blocked: Number(s.bloqueado?.transacao ?? s.bloqueado ?? 0),
+    };
+  } catch (e: any) {
+    return { error: e?.message || String(e) };
+  }
+};
+
+/** Consulta na Efí se um saque 'pending' com e2eId já foi concluído/recusado. */
+export const checkPayoutStatus = async (requestId: string): Promise<string> => {
+  try {
+    const { data, error } = await supabase.functions.invoke('efi-payment', {
+      body: { action: 'check_payout', requestId },
+    });
+    if (error) return 'pending';
+    return data?.status || 'pending';
+  } catch {
+    return 'pending';
+  }
+};
+
 export const createPaymentRequest = async (
-  userId: string,
+  _userId: string,
   type: 'driver_payout' | 'client_withdrawal',
   amountMoney: number,
   amountCoins: number,
   pixKey: string
-): Promise<{ success: boolean; message: string }> => {
+): Promise<{ success: boolean; message: string; autoPaid?: boolean }> => {
   try {
-    // 1. Check Balance and Deduct immediately
-    const user = await fetchUserProfile(userId);
-    if (!user) return { success: false, message: "Usuário não encontrado" };
+    // O saque sai para a chave PIX salva no perfil, nunca para uma chave
+    // enviada junto com o pedido. Se o usuário digitou uma chave nova, ela é
+    // salva antes (pela sessão). Saldo, débito e pedido numa transação só no
+    // banco (chegoja.request_payout_session -> request_payout).
+    if (pixKey && pixKey.trim()) {
+      await rpcWithSession('update_payout_info', { p_pix_key: pixKey.trim() });
+    }
 
-    if (type === 'client_withdrawal') {
-      if ((user.wallet_coins || 0) < amountCoins) {
-        return { success: false, message: "Saldo de moedas insuficiente." };
+    const data = await rpcWithSession('request_payout_session', {
+      p_type: type,
+      p_amount_money: amountMoney,
+      p_amount_coins: amountCoins,
+    });
+
+    const res = (data || {}) as { ok?: boolean; message?: string; request_id?: string; auto_eligible?: boolean };
+    if (!res.ok) {
+      return { success: false, message: res.message || 'Não foi possível solicitar o saque.' };
+    }
+
+    // Saque de motorista dentro do teto -> tenta pagar na hora
+    if (type === 'driver_payout' && res.auto_eligible && res.request_id) {
+      const payout = await triggerAutoPayout(res.request_id);
+      if (payout.status === 'paid') {
+        return { success: true, autoPaid: true, message: 'Saque pago na hora! O PIX já caiu na sua conta.' };
       }
-      // Deduct Coins
-      const { error: deductError } = await supabase.rpc('increment_coins', {
-        user_id_param: userId,
-        amount_param: -amountCoins
-      });
-      if (deductError) return { success: false, message: "Erro ao debitar moedas." };
-    } else {
-      // Driver Payout - RPC atômica: checa saldo suficiente e debita num só
-      // UPDATE no banco (evita corrida entre leitura em JS e escrita de volta)
-      const { data: success, error: deductError } = await supabase.rpc('decrement_financial_balance_if_available', {
-        user_id_param: userId,
-        amount_param: amountMoney
-      });
-      if (deductError) return { success: false, message: "Erro ao debitar saldo financeiro." };
-      if (!success) return { success: false, message: "Saldo financeiro insuficiente." };
+      if (payout.status === 'processing') {
+        return { success: true, autoPaid: true, message: 'Saque em processamento - o PIX cai em instantes.' };
+      }
+      if (payout.status === 'rejected') {
+        return { success: false, message: 'O envio do PIX foi recusado. O saldo foi estornado, confira a chave PIX.' };
+      }
+      // Caiu na fila do admin (teto/limite/indisponível) - o saldo já foi debitado
+      return { success: true, message: 'Solicitação enviada! Será processada em breve.' };
     }
 
-    // 2. Create Request
-    const { error } = await supabase.from('payment_requests').insert({
-      user_id: userId,
-      type,
-      amount_money: amountMoney,
-      amount_coins: amountCoins,
-      pix_key: pixKey,
-      status: 'pending'
-    });
-
-    if (error) {
-      // Rollback (Simplistic - ideally use transaction or RPC)
-      // Since supabase-js doesn't simple transactions, we log critical error.
-      // In production, use a single RPC for Check+Deduct+Insert.
-      console.error("CRITICAL: Failed to create request after deduction", error);
-      return { success: false, message: "Erro interno. Contate o suporte." };
-    }
-
-    // 3. Log Transaction
-    await supabase.from('wallet_transactions').insert({
-      user_id: userId,
-      type: 'payout',
-      amount_coins: type === 'client_withdrawal' ? -amountCoins : 0,
-      amount_money: type === 'driver_payout' ? -amountMoney : 0, // Negative for history visualization? Or positive as 'payout' type? Let's use negative to show deduction.
-      description: `Solicitação de Saque (${type === 'driver_payout' ? 'Motorista' : 'Cliente'})`
-    });
-
-    return { success: true, message: "Solicitação enviada com sucesso!" };
+    return { success: true, message: 'Solicitação enviada com sucesso!' };
   } catch (e) {
-    console.error("Exception in createPaymentRequest", e);
-    return { success: false, message: "Erro ao processar solicitação." };
+    console.error('Exception in createPaymentRequest', e);
+    return { success: false, message: errorMessage(e, 'Erro ao processar solicitação.') };
   }
 };
 
 export const fetchPaymentRequests = async (): Promise<AppPaymentRequest[]> => {
   const { data, error } = await supabase
     .from('payment_requests')
-    .select('*, user:user_id(*)')
+    // NUNCA usar (*) em joins com profiles: pede a coluna password (bloqueada
+    // desde 20260819_login_rpc_and_password_lockdown) e o PostgREST derruba a
+    // query INTEIRA com "permission denied for table profiles" - a lista some.
+    .select(`*, user:user_id(${PROFILE_SAFE_COLUMNS})`)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -2106,18 +2282,14 @@ export const fetchPaymentRequests = async (): Promise<AppPaymentRequest[]> => {
   return data as AppPaymentRequest[];
 };
 
-export const fetchMyPaymentRequests = async (userId: string): Promise<AppPaymentRequest[]> => {
-  const { data, error } = await supabase
-    .from('payment_requests')
-    .select('*')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    handleDbError(error, "fetchMyPaymentRequests");
+/** Saques do usuário logado (pela sessão; o userId é ignorado). */
+export const fetchMyPaymentRequests = async (_userId?: string): Promise<AppPaymentRequest[]> => {
+  try {
+    const data = await rpcWithSession<AppPaymentRequest[]>('my_payment_requests');
+    return data || [];
+  } catch {
     return [];
   }
-  return data as AppPaymentRequest[];
 };
 
 export const updatePaymentRequestStatus = async (
@@ -2162,13 +2334,49 @@ export const updatePaymentRequestStatus = async (
 
     const { error } = await supabase
       .from('payment_requests')
-      .update({ status, admin_note: adminNote, updated_at: new Date().toISOString() })
+      .update({
+        status,
+        admin_note: adminNote,
+        paid_at: status === 'paid' ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', requestId);
 
     if (error) {
       handleDbError(error, "updatePaymentRequestStatus");
       return false;
     }
+
+    // Avisa o motorista/cliente. É o unico retorno que ele tem: quando o admin
+    // marca como pago, o pedido some da lista de "pendentes" e o dinheiro (que
+    // ja saiu do saldo na solicitacao) nao volta - sem a notificacao ele fica
+    // sem saber se caiu ou nao.
+    try {
+      const valor = Number(request.amount_money || 0);
+      const isDriver = request.type === 'driver_payout';
+      if (status === 'paid') {
+        await sendNotification(
+          'Saque pago! 💸',
+          isDriver
+            ? `Seu saque de R$ ${valor.toFixed(2)} foi enviado via PIX. Confira sua conta.`
+            : `Seu resgate de ${request.amount_coins} moedas foi pago via PIX. Confira sua conta.`,
+          'user',
+          { targetUserId: request.user_id, data: { type: 'payout_paid', request_id: requestId } },
+        );
+      } else if (status === 'rejected') {
+        await sendNotification(
+          'Saque não realizado',
+          `Seu saque${isDriver ? ` de R$ ${valor.toFixed(2)}` : ''} não foi concluído` +
+            (adminNote ? ` (${adminNote})` : '') +
+            `. O valor foi devolvido para o seu saldo.`,
+          'user',
+          { targetUserId: request.user_id, data: { type: 'payout_rejected', request_id: requestId } },
+        );
+      }
+    } catch (notifyErr) {
+      console.warn('[updatePaymentRequestStatus] status atualizado, notificação falhou:', notifyErr);
+    }
+
     return true;
   } catch (e) {
     console.error("Exception updatePaymentRequestStatus", e);
@@ -2221,130 +2429,90 @@ export const fetchStoreProducts = async (): Promise<StoreProduct[]> => {
   return data as StoreProduct[];
 };
 
-export const addCoinsToUser = async (userId: string, coins: number, description: string): Promise<{ success: boolean; message?: string }> => {
+/**
+ * +1 moeda por vídeo premiado. O intervalo de 10 min e o limite diário são
+ * conferidos no banco (o contador do aparelho é só visual).
+ */
+export const earnVideoCoin = async (): Promise<{ success: boolean; coins?: number; message?: string; waitSeconds?: number }> => {
   try {
-    // 1. Increment coins using a secure RPC (Function) to avoid RLS/mapping issues
-    const { data: newBalance, error: rpcError } = await supabase
-      .rpc('increment_coins', {
-        user_id_param: userId,
-        amount_param: coins
-      });
-
-    if (rpcError) {
-      console.error("[addCoins] RPC Error:", rpcError);
-
-      // Fallback: Tentativa direta se a RPC não existir
-      const { data: user, error: fetchError } = await supabase.from('profiles').select('wallet_coins').eq('id', userId).single();
-
-      if (fetchError) {
-        return { success: false, message: `Erro ao buscar saldo (Possível falta da coluna wallet_coins): ${fetchError.message}` };
-      }
-
-      const currentCoins = Number(user?.wallet_coins || 0);
-      const { error: upError } = await supabase.from('profiles').update({ wallet_coins: currentCoins + coins }).eq('id', userId);
-
-      if (upError) {
-        return { success: false, message: `Erro ao atualizar saldo (Fallback): ${upError.message}` };
-      }
-    }
-
-    // 2. Record the transaction (Histórico)
-    const { error: txError } = await supabase.from('wallet_transactions').insert({
-      user_id: userId,
-      type: 'earning',
-      amount_coins: coins,
-      description
-    });
-
-    if (txError) {
-      console.warn("Transação de histórico falhou, mas saldo foi atualizado", txError);
-      // Não retornamos false aqui pois o saldo JÁ foi dado.
-    }
-
-    console.log(`[addCoins] Sucesso para usuário ${userId}`);
-    return { success: true };
-  } catch (e: any) {
-    console.error("[addCoins] Exception:", e);
-    return { success: false, message: `Exceção: ${e.message || String(e)}` };
+    const res = await rpcWithSession<{ ok: boolean; coins?: number; message?: string; wait_seconds?: number }>('earn_video_coin');
+    return { success: !!res?.ok, coins: res?.coins, message: res?.message, waitSeconds: res?.wait_seconds };
+  } catch (e) {
+    return { success: false, message: errorMessage(e, 'Erro ao creditar a moeda.') };
   }
 };
 
-export const purchaseStoreProduct = async (userId: string, product: StoreProduct, paymentType: 'coins' | 'pix' | 'card'): Promise<{ success: boolean, message: string }> => {
+/**
+ * Moedas: débito, estoque, pedido e histórico numa transação só no banco.
+ * PIX/cartão: chamada depois do pagamento aprovado - o banco só registra o
+ * pedido se achar o pagamento aprovado na Efí, no valor do produto, e ainda
+ * não usado. O userId é ignorado (o usuário vem da sessão).
+ */
+export const purchaseStoreProduct = async (_userId: string, product: StoreProduct, paymentType: 'coins' | 'pix' | 'card'): Promise<{ success: boolean, message: string }> => {
   try {
-    // 1. Buscar dados do usuário e do produto atualizados
-    const { data: user } = await supabase.from('profiles').select('wallet_coins').eq('id', userId).single();
-    const { data: currentProduct } = await supabase.from('store_products').select('stock, active').eq('id', product.id).single();
-
-    if (!currentProduct || !currentProduct.active) {
-      return { success: false, message: "Produto não disponível no momento." };
-    }
-
-    if (currentProduct.stock <= 0) {
-      return { success: false, message: "Produto esgotado!" };
-    }
-
-    if (paymentType === 'coins') {
-      if ((user?.wallet_coins || 0) < product.price_coins) {
-        return { success: false, message: "Moedas insuficientes!" };
-      }
-
-      // Decrementar moedas e estoque
-      await supabase.from('profiles').update({ wallet_coins: (user?.wallet_coins || 0) - product.price_coins }).eq('id', userId);
-      await supabase.from('store_products').update({ stock: currentProduct.stock - 1 }).eq('id', product.id);
-
-      await supabase.from('wallet_transactions').insert({
-        user_id: userId,
-        type: 'purchase',
-        amount_coins: -product.price_coins,
-        description: `Compra (Moedas): ${product.name}`
-      });
-
-      // Registrar Pedido
-      await supabase.from('store_orders').insert({
-        user_id: userId,
-        product_id: product.id,
-        status: 'pending',
-        payment_method: 'coins',
-        amount_coins: product.price_coins,
-        amount_money: 0
-      });
-
-      return { success: true, message: "Resgate realizado com sucesso! Verifique seu histórico." };
-    } else {
-      // Para PIX ou CARTÃO, esta função é chamada após a confirmação do pagamento externo
-
-      // Decrementar estoque (Moedas já foram pagas externamente)
-      await supabase.from('store_products').update({ stock: currentProduct.stock - 1 }).eq('id', product.id);
-
-      await supabase.from('wallet_transactions').insert({
-        user_id: userId,
-        type: 'purchase',
-        amount_money: product.price_brl,
-        description: `Compra via ${paymentType.toUpperCase()}: ${product.name}`
-      });
-
-      // Registrar Pedido
-      await supabase.from('store_orders').insert({
-        user_id: userId,
-        product_id: product.id,
-        status: 'pending',
-        payment_method: paymentType,
-        amount_coins: 0,
-        amount_money: product.price_brl
-      });
-
-      return { success: true, message: `Pagamento ${paymentType.toUpperCase()} confirmado! Seu pedido foi registrado.` };
-    }
+    const res = paymentType === 'coins'
+      ? await rpcWithSession<{ ok: boolean; message?: string }>('buy_with_coins', { p_product_id: product.id })
+      : await rpcWithSession<{ ok: boolean; message?: string }>('register_paid_order', { p_product_id: product.id, p_method: paymentType });
+    return {
+      success: !!res?.ok,
+      message: res?.message || (res?.ok ? 'Pedido registrado.' : 'Não foi possível concluir a compra.'),
+    };
   } catch (e) {
-    handleDbError(e, "purchaseStoreProduct");
-    return { success: false, message: "Erro ao processar compra. Tente novamente." };
+    return { success: false, message: errorMessage(e, 'Erro ao processar compra. Tente novamente.') };
+  }
+};
+
+/**
+ * Ativa o plano do motorista logado. O banco só ativa se achar um pagamento
+ * aprovado na Efí para esse plano, no valor do plano, ainda não usado.
+ */
+export const activatePaidPlan = async (planId: string): Promise<{ success: boolean; expiresAt?: string; message?: string }> => {
+  try {
+    const res = await rpcWithSession<{ ok: boolean; subscription_expires_at?: string; message?: string }>('activate_paid_plan', { p_plan_id: planId });
+    return { success: !!res?.ok, expiresAt: res?.subscription_expires_at, message: res?.message };
+  } catch (e) {
+    return { success: false, message: errorMessage(e, 'Erro ao ativar o plano.') };
+  }
+};
+
+/** Pedidos da loja do usuário logado, com o produto junto. */
+export const fetchMyStoreOrders = async (): Promise<StoreOrder[]> => {
+  try {
+    const data = await rpcWithSession<StoreOrder[]>('my_store_orders');
+    return data || [];
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Paga (parte de) uma corrida com moedas. O valor da moeda e o desconto são
+ * calculados no banco, a partir de app_settings.coin_value_brl.
+ */
+export const payRideWithCoins = async (
+  rideId: string,
+  coins: number
+): Promise<{ success: boolean; coinsUsed?: number; discount?: number; remaining?: number; message?: string }> => {
+  try {
+    const res = await rpcWithSession<{ ok: boolean; coins_used?: number; discount?: number; remaining?: number; message?: string }>(
+      'pay_ride_with_coins_session', { p_ride_id: rideId, p_coins: Math.floor(coins) }
+    );
+    return {
+      success: !!res?.ok,
+      coinsUsed: res?.coins_used,
+      discount: res?.discount !== undefined ? Number(res.discount) : undefined,
+      remaining: res?.remaining !== undefined ? Number(res.remaining) : undefined,
+      message: res?.message,
+    };
+  } catch (e) {
+    return { success: false, message: errorMessage(e, 'Erro ao pagar com moedas.') };
   }
 };
 
 export const fetchStoreOrders = async (): Promise<StoreOrder[]> => {
   const { data, error } = await supabase
     .from('store_orders')
-    .select('*, product:store_products(*), user:profiles(*)')
+    .select(`*, product:store_products(*), user:profiles(${PROFILE_SAFE_COLUMNS})`)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -2397,33 +2565,52 @@ export const payDriverBalance = async (driverId: string, amount: number): Promis
   }
 };
 
-export const updateDriverBalanceForCoupon = async (driverId: string, amount: number, rideId: string): Promise<boolean> => {
+// O bônus de cupom do motorista é lançado manualmente pelo admin (ajuste de
+// saldo no painel): corridas são editáveis pelo app, então o banco não tem como
+// provar que uma corrida com cupom aconteceu - um crédito automático deixaria
+// qualquer um inventar corridas para receber o valor dos cupons.
+
+/**
+ * Ajuste manual do SALDO da carteira do motorista (financial_balance, em R$)
+ * feito pelo painel admin. `amount` positivo credita, negativo debita.
+ *
+ * Usa a mesma RPC atômica das outras operações de saldo
+ * (chegoja.increment_financial_balance) e registra a movimentação em
+ * wallet_transactions pro histórico da carteira do motorista bater.
+ * Falha no registro do histórico não desfaz o ajuste (o saldo já mudou),
+ * só loga um warning - mesmo padrão de addCoinsToUser/updateDriverBalanceForCoupon.
+ */
+export const adminAdjustDriverBalance = async (
+  driverId: string,
+  amount: number,
+  reason: string
+): Promise<{ ok: boolean; newBalance?: number; errorMsg?: string }> => {
   try {
-    // RPC atômica (chegoja.increment_financial_balance): incrementa direto no
-    // banco (financial_balance = financial_balance + amount_param) em vez de
-    // ler o saldo em JS e escrever de volta - essa versão antiga perdia
-    // crédito quando duas corridas com cupom terminavam quase juntas (as duas
-    // liam o mesmo saldo antigo e a segunda escrita sobrescrevia a primeira).
-    const { error } = await supabase.rpc('increment_financial_balance', {
+    const { data: newBalance, error } = await supabase.rpc('increment_financial_balance', {
       user_id_param: driverId,
-      amount_param: amount
+      amount_param: amount,
     });
 
     if (error) {
-      console.error('[Wallet] Error updating driver balance (RPC):', error);
-      return false;
+      handleDbError(error, 'adminAdjustDriverBalance');
+      return { ok: false, errorMsg: error.message };
     }
 
-    await supabase.from('wallet_transactions').insert({
+    const cleanReason = (reason || '').trim();
+    const { error: txError } = await supabase.from('wallet_transactions').insert({
       user_id: driverId,
-      type: 'bonus',
+      type: amount >= 0 ? 'bonus' : 'payout',
       amount_money: amount,
-      description: `Bônus Cupom: Corrida #${rideId.slice(0, 6)}`
+      description: `Ajuste manual (admin)${cleanReason ? ': ' + cleanReason : ''}`,
     });
-    return true;
-  } catch (e) {
-    console.error('[Wallet] Error updating driver balance:', e);
-    return false;
+    if (txError) {
+      console.warn('[adminAdjustDriverBalance] saldo ajustado, mas histórico falhou:', txError);
+    }
+
+    return { ok: true, newBalance: Number(newBalance) };
+  } catch (e: any) {
+    console.error('[adminAdjustDriverBalance] Exceção:', e);
+    return { ok: false, errorMsg: e?.message || String(e) };
   }
 };
 
@@ -2540,7 +2727,7 @@ export const fetchAllRides = async (limit = 500): Promise<Ride[]> => {
     // Para histórico completo, use paginação com .range().
     const { data, error } = await supabase
       .from('rides')
-      .select('*, driver:driver_id(*), client:client_id(*)')
+      .select(`*, driver:driver_id(${PROFILE_SAFE_COLUMNS}), client:client_id(${PROFILE_SAFE_COLUMNS})`)
       .order('created_at', { ascending: false })
       .limit(limit);
 
@@ -2921,4 +3108,32 @@ export const findAndAssignNextDriver = async (rideId: string, currentDriverId: s
     console.error("Error in findAndAssignNextDriver:", e);
     return false;
   }
+};
+
+/**
+ * PREÇOS POR CIDADE (chegoja.city_pricing) - leitura pública; gravação só do
+ * admin (RLS com is_admin()).
+ */
+export const fetchCityPricing = async (): Promise<CityPricing[]> => {
+  const { data, error } = await supabase.from('city_pricing').select('*').order('city_name', { ascending: true });
+  if (error) {
+    console.warn('[fetchCityPricing]', error.message);
+    return [];
+  }
+  return (data || []) as CityPricing[];
+};
+
+export const saveCityPricing = async (row: Partial<CityPricing>): Promise<string | null> => {
+  const { id, created_at, updated_at, ...fields } = row as any;
+  const { error } = id
+    ? await supabase.from('city_pricing').update(fields).eq('id', id)
+    : await supabase.from('city_pricing').insert([fields]);
+  if (!error) return null;
+  if (error.code === '23505') return 'Essa cidade já tem preço para essa categoria.';
+  return error.message;
+};
+
+export const deleteCityPricing = async (id: string): Promise<string | null> => {
+  const { error } = await supabase.from('city_pricing').delete().eq('id', id);
+  return error ? error.message : null;
 };

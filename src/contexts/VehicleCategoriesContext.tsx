@@ -13,8 +13,9 @@
  */
 
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import { VehicleCategory } from '../../types';
-import { fetchVehicleCategories } from '../../services/supabaseClient';
+import { VehicleCategory, CityPricing } from '../../types';
+import { fetchVehicleCategories, fetchCityPricing } from '../../services/supabaseClient';
+import { applyCityPricing } from '../../services/pricing';
 
 export interface CategoryMeta {
     name: string;
@@ -37,17 +38,25 @@ interface VehicleCategoriesContextType {
     loading: boolean;
     refetch: () => Promise<void>;
     getCategoryMeta: (vehicleType?: string | null) => CategoryMeta;
+    cityPricing: CityPricing[];           // preços por cidade (admin)
+    // Categoria com o preço da cidade onde fica (lat, lng); sem coordenadas, o padrão.
+    categoryAt: (slug: string, lat?: number | null, lng?: number | null) => VehicleCategory | undefined;
 }
 
 const VehicleCategoriesContext = createContext<VehicleCategoriesContextType | undefined>(undefined);
 
 export const VehicleCategoriesProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [categories, setCategories] = useState<VehicleCategory[]>([]);
+    const [cityPricing, setCityPricing] = useState<CityPricing[]>([]);
     const [loading, setLoading] = useState(true);
 
     const load = useCallback(async () => {
-        const data = await fetchVehicleCategories(false); // todas, filtragem de ativas é local
+        const [data, cities] = await Promise.all([
+            fetchVehicleCategories(false), // todas, filtragem de ativas é local
+            fetchCityPricing(),
+        ]);
         setCategories(data);
+        setCityPricing(cities);
         setLoading(false);
     }, []);
 
@@ -62,12 +71,19 @@ export const VehicleCategoriesProvider: React.FC<{ children: ReactNode }> = ({ c
         return FALLBACK_META[vehicleType] || FALLBACK_META.car;
     }, [categories]);
 
+    const categoryAt = useCallback((slug: string, lat?: number | null, lng?: number | null) => {
+        const base = categories.find(c => c.slug === slug);
+        return base ? applyCityPricing(base, cityPricing, lat, lng) : undefined;
+    }, [categories, cityPricing]);
+
     const value: VehicleCategoriesContextType = {
         categories,
         activeCategories,
         loading,
         refetch: load,
         getCategoryMeta,
+        cityPricing,
+        categoryAt,
     };
 
     return (

@@ -6,7 +6,7 @@ import { getMapProviderPromise } from '../services/googleMapsLoader';
 import {
     createMap, destroyMap, resizeMap, onDragStart,
     addMarker, updateMarker, getMarkerPosition, getMarkerElement, removeMarker,
-    drawRoute, clearRoute, addHeatmap, removeHeatmap, fitBounds, easeTo,
+    drawRoute, clearRoute, addHeatmap, removeHeatmap, fitBounds, easeTo, setAccuracyCircle,
     MapHandle, MarkerHandle,
 } from '../services/mapAdapter';
 import { UserProfile, AppSettings, DriverStatus } from '../types';
@@ -15,6 +15,8 @@ import { useVehicleCategories } from '../src/contexts/VehicleCategoriesContext';
 interface AppMapProps {
     drivers?: UserProfile[];
     userLocation?: { lat: number, lng: number };
+    // Margem do GPS em metros: desenha um círculo em volta do ponto.
+    userAccuracy?: number | null;
     onMarkerClick?: (driver: UserProfile) => void;
     settings?: AppSettings | null;
     routeOrigin?: { lat: number, lng: number };
@@ -49,6 +51,7 @@ function svgDataUrl(svg: string) {
 export const AppMap: React.FC<AppMapProps> = ({
     drivers = [],
     userLocation,
+    userAccuracy,
     onMarkerClick,
     settings,
     routeOrigin,
@@ -454,6 +457,14 @@ export const AppMap: React.FC<AppMapProps> = ({
         prevIsFollowing.current = isFollowing;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userLocation, navigationMode, heading, isFollowing, mapReadyTick]);
+
+    // Círculo de margem do GPS (só aparece quando a margem é relevante).
+    useEffect(() => {
+        const handle = mapInstance.current;
+        if (!handle) return;
+        const r = userAccuracy && userAccuracy > 25 && !navigationMode ? Math.min(userAccuracy, 5000) : null;
+        setAccuracyCircle(handle, userLocation || null, r, r && r > 200 ? '#f59e0b' : '#3b82f6');
+    }, [userLocation, userAccuracy, navigationMode, mapReadyTick]);
 
     // GPS watcher for live heading/panning during navigation
     useEffect(() => {

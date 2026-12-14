@@ -10,6 +10,11 @@ import { MAPBOX_TOKEN } from './services/mapboxService';
 import { GOOGLE_MAPS_API_KEY } from './constants';
 import { initMapProvider } from './services/googleMapsLoader';
 
+import { installNativeGeolocation } from './services/nativeLocation';
+
+// No app Android, todas as telas passam a usar o GPS nativo (Fused Location).
+installNativeGeolocation();
+
 mapboxgl.accessToken = MAPBOX_TOKEN;
 // Decide uma única vez, no boot, se o app usa Google Maps (principal) ou
 // Mapbox (fallback automático caso o Google falhe/demore para carregar).
