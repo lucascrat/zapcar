@@ -1281,6 +1281,20 @@ export const registerDriver = async (
       docs?.addressProofFile ? uploadFile(docs.addressProofFile, 'attachments') : Promise.resolve(null),
     ]);
 
+    // uploadFile() engole o erro real e devolve null (assim os outros usos dela,
+    // que toleram falha silenciosa, não quebram) - aqui isso fazia o cadastro
+    // seguir pra RPC com URL nula e, se a RPC rejeitasse por causa disso, o erro
+    // original do upload se perdia e o usuário só via "servidor não respondeu".
+    if (avatarFile && !avatar_url) {
+      throw new Error("Falha ao enviar sua foto de rosto. Verifique sua conexão e tente novamente.");
+    }
+    if (docs?.cnhFile && !doc_cnh_url) {
+      throw new Error("Falha ao enviar a foto da CNH. Verifique sua conexão e tente novamente.");
+    }
+    if (docs?.addressProofFile && !doc_address_proof_url) {
+      throw new Error("Falha ao enviar o comprovante de endereço. Verifique sua conexão e tente novamente.");
+    }
+
     // A senha vai em texto (como no login, por HTTPS): o banco grava o hash.
     // Antes o app mandava o hash sha256$ pronto e o banco fazia bcrypt desse
     // hash, que nunca batia com a senha digitada no login seguinte.
@@ -1302,13 +1316,14 @@ export const registerDriver = async (
       });
 
     if (rpcError) {
-      handleDbError(rpcError, "registerDriver");
-      return null;
+      throw new Error(handleDbError(rpcError, "registerDriver"));
     }
     return takeSession(rpcData);
   } catch (e) {
-    handleDbError(e, "registerDriver_EXCEPTION");
-    return null;
+    // Antes isso devolvia null e o LoginFlow mostrava sempre a mesma mensagem
+    // genérica de timeout, mesmo quando o erro era outro (upload, RPC, etc) -
+    // agora o motivo real chega até o alert() do usuário.
+    throw e instanceof Error ? e : new Error(handleDbError(e, "registerDriver_EXCEPTION"));
   }
 };
 

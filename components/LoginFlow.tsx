@@ -269,9 +269,9 @@ export const LoginFlow: React.FC<LoginFlowProps> = ({ onLoginSuccess }) => {
             if (user) {
                 onLoginSuccess(user);
             }
-        } catch (e) {
+        } catch (e: any) {
             console.error("Login Error", e);
-            alert("Ocorreu um erro inesperado. Tente novamente.");
+            alert((e?.message || "Ocorreu um erro inesperado.") + " Tente novamente.");
         } finally {
             setIsLoading(false);
         }
