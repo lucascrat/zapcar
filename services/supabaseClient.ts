@@ -1289,15 +1289,16 @@ export const registerDriver = async (
     // hash, que nunca batia com a senha digitada no login seguinte.
     // Sem fallback de INSERT direto/"telefone já existe": aquele caminho
     // devolvia a conta de outra pessoa que tivesse o mesmo telefone.
+    // Nada pode ir como undefined: o campo some do pedido e o banco não acha a função.
     const { data: rpcData, error: rpcError } = await supabase
       .rpc('register_driver_session', {
         p_username: finalUsername,
         p_password: password,
-        p_vehicle_type: vehicleType,
-        p_vehicle_model: vehicleModel,
-        p_vehicle_plate: vehiclePlate,
-        p_vehicle_color: vehicleColor,
-        p_phone: cleanPhone,
+        p_vehicle_type: vehicleType || 'car',
+        p_vehicle_model: vehicleModel || null,
+        p_vehicle_plate: vehiclePlate || null,
+        p_vehicle_color: vehicleColor || null,
+        p_phone: cleanPhone || null,
         p_avatar_url: avatar_url,
         p_doc_cnh_url: doc_cnh_url,
         p_doc_address_proof_url: doc_address_proof_url,
@@ -1306,15 +1307,17 @@ export const registerDriver = async (
 
     if (rpcError) {
       handleDbError(rpcError, "registerDriver");
-      return null;
+      // P0001 = recusa escrita pelo banco (nome repetido, senha curta): mostra como está.
+      throw new Error((rpcError as any).code === 'P0001'
+        ? rpcError.message
+        : 'Não foi possível concluir o cadastro. Verifique sua internet e tente de novo.');
     }
     return takeSession(rpcData);
   } catch (e) {
     handleDbError(e, "registerDriver_EXCEPTION");
-    return null;
+    throw e;
   }
 };
-
 export const loginUser = async (identifier: string, password?: string, role?: UserRole): Promise<UserProfile | null> => {
   try {
     // A verificação de senha roda inteira dentro do banco (RPC SECURITY DEFINER
