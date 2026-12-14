@@ -1271,17 +1271,28 @@ export const registerDriver = async (
     // o upload só acontecia no fallback (quando a RPC falhava), então no
     // caminho normal de cadastro a foto escolhida nunca era salva e o
     // motorista ficava sem foto de perfil no app.
-    let avatar_url: string | null = null;
-    if (avatarFile) {
-      avatar_url = await uploadFile(avatarFile, 'images');
+    // Em paralelo (eram 3 uploads sequenciais): em 4G, 3 fotos de câmera
+    // (rosto + CNH + comprovante) uma atrás da outra facilmente passavam dos
+    // 15s de timeout do LoginFlow.tsx e mostravam "servidor não respondeu"
+    // mesmo com tudo funcionando - só lento.
+    const [avatar_url, doc_cnh_url, doc_address_proof_url] = await Promise.all([
+      avatarFile ? uploadFile(avatarFile, 'images') : Promise.resolve(null),
+      docs?.cnhFile ? uploadFile(docs.cnhFile, 'attachments') : Promise.resolve(null),
+      docs?.addressProofFile ? uploadFile(docs.addressProofFile, 'attachments') : Promise.resolve(null),
+    ]);
+
+    // uploadFile() engole o erro real e devolve null (assim os outros usos dela,
+    // que toleram falha silenciosa, não quebram) - aqui isso fazia o cadastro
+    // seguir pra RPC com URL nula e, se a RPC rejeitasse por causa disso, o erro
+    // original do upload se perdia e o usuário só via "servidor não respondeu".
+    if (avatarFile && !avatar_url) {
+      throw new Error("Falha ao enviar sua foto de rosto. Verifique sua conexão e tente novamente.");
     }
-    let doc_cnh_url: string | null = null;
-    if (docs?.cnhFile) {
-      doc_cnh_url = await uploadFile(docs.cnhFile, 'attachments');
+    if (docs?.cnhFile && !doc_cnh_url) {
+      throw new Error("Falha ao enviar a foto da CNH. Verifique sua conexão e tente novamente.");
     }
-    let doc_address_proof_url: string | null = null;
-    if (docs?.addressProofFile) {
-      doc_address_proof_url = await uploadFile(docs.addressProofFile, 'attachments');
+    if (docs?.addressProofFile && !doc_address_proof_url) {
+      throw new Error("Falha ao enviar o comprovante de endereço. Verifique sua conexão e tente novamente.");
     }
 
     // A senha vai em texto (como no login, por HTTPS): o banco grava o hash.
