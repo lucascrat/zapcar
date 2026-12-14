@@ -210,9 +210,12 @@ export const LoginFlow: React.FC<LoginFlowProps> = ({ onLoginSuccess }) => {
                             workCity: entryWorkCity.trim()
                         }
                     );
+                    // 60s (era 15s): cadastro sobe até 3 fotos (rosto, CNH, comprovante
+                    // de endereço) - em 4G isso sozinho já passava de 15s e mostrava
+                    // "servidor não respondeu" mesmo quando o cadastro ia dar certo.
                     const newUser = await Promise.race([
                         registerTask,
-                        new Promise<null>((resolve) => setTimeout(() => resolve(null), 15000))
+                        new Promise<null>((resolve) => setTimeout(() => resolve(null), 60000))
                     ]);
                     if (newUser) {
                         user = newUser;

@@ -1271,18 +1271,15 @@ export const registerDriver = async (
     // o upload só acontecia no fallback (quando a RPC falhava), então no
     // caminho normal de cadastro a foto escolhida nunca era salva e o
     // motorista ficava sem foto de perfil no app.
-    let avatar_url: string | null = null;
-    if (avatarFile) {
-      avatar_url = await uploadFile(avatarFile, 'images');
-    }
-    let doc_cnh_url: string | null = null;
-    if (docs?.cnhFile) {
-      doc_cnh_url = await uploadFile(docs.cnhFile, 'attachments');
-    }
-    let doc_address_proof_url: string | null = null;
-    if (docs?.addressProofFile) {
-      doc_address_proof_url = await uploadFile(docs.addressProofFile, 'attachments');
-    }
+    // Em paralelo (eram 3 uploads sequenciais): em 4G, 3 fotos de câmera
+    // (rosto + CNH + comprovante) uma atrás da outra facilmente passavam dos
+    // 15s de timeout do LoginFlow.tsx e mostravam "servidor não respondeu"
+    // mesmo com tudo funcionando - só lento.
+    const [avatar_url, doc_cnh_url, doc_address_proof_url] = await Promise.all([
+      avatarFile ? uploadFile(avatarFile, 'images') : Promise.resolve(null),
+      docs?.cnhFile ? uploadFile(docs.cnhFile, 'attachments') : Promise.resolve(null),
+      docs?.addressProofFile ? uploadFile(docs.addressProofFile, 'attachments') : Promise.resolve(null),
+    ]);
 
     // A senha vai em texto (como no login, por HTTPS): o banco grava o hash.
     // Antes o app mandava o hash sha256$ pronto e o banco fazia bcrypt desse
