@@ -180,6 +180,11 @@ export const LoginFlow: React.FC<LoginFlowProps> = ({ onLoginSuccess }) => {
                         setIsLoading(false);
                         return;
                     }
+                    if (entryPhone.replace(/\D/g, '').length < 10) {
+                        alert("Informe o seu telefone (WhatsApp) com DDD.");
+                        setIsLoading(false);
+                        return;
+                    }
                     if (!entryAvatarFile) {
                         alert("A foto do seu rosto é obrigatória para o cadastro. Toque no círculo no topo da tela e escolha uma foto sua, bem visível, para continuar.");
                         setIsLoading(false);
@@ -210,13 +215,19 @@ export const LoginFlow: React.FC<LoginFlowProps> = ({ onLoginSuccess }) => {
                             workCity: entryWorkCity.trim()
                         }
                     );
-                    // 60s (era 15s): cadastro sobe até 3 fotos (rosto, CNH, comprovante
-                    // de endereço) - em 4G isso sozinho já passava de 15s e mostrava
-                    // "servidor não respondeu" mesmo quando o cadastro ia dar certo.
-                    const newUser = await Promise.race([
-                        registerTask,
-                        new Promise<null>((resolve) => setTimeout(() => resolve(null), 60000))
-                    ]);
+                    // São três fotos: em internet lenta o envio pode passar de um minuto.
+                    let newUser: UserProfile | null = null;
+                    try {
+                        newUser = await Promise.race([
+                            registerTask,
+                            new Promise<null>((_, reject) => setTimeout(() => reject(new Error(
+                                'O envio está demorando demais. Verifique sua internet e tente de novo.')), 90000))
+                        ]);
+                    } catch (err: any) {
+                        alert(err?.message || 'Não foi possível concluir o cadastro. Tente de novo.');
+                        setIsLoading(false);
+                        return;
+                    }
                     if (newUser) {
                         user = newUser;
                         if ((window as any).Android?.requestPermissions) {
@@ -359,14 +370,14 @@ export const LoginFlow: React.FC<LoginFlowProps> = ({ onLoginSuccess }) => {
                         </div>
                     </div>
 
-                    {loginMode === 'client' && (
+                    {(loginMode === 'client' || (loginMode === 'driver' && isRegisteringDriver)) && (
                         <div className="relative w-full">
                             <input
                                 type="tel"
                                 placeholder="Seu Telefone (Whatsapp)"
                                 value={entryPhone}
                                 onChange={handlePhoneChange}
-                                onBlur={() => handleCheckUser('phone', entryPhone)}
+                                onBlur={() => { if (loginMode === 'client') handleCheckUser('phone', entryPhone); }}
                                 maxLength={15}
                                 disabled={isLoading}
                                 className="w-full h-14 pl-4 pr-16 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-whatsapp-green focus:ring-2 focus:ring-whatsapp-green/20 transition-all outline-none text-base text-gray-900 placeholder-gray-400 font-medium"
